@@ -296,12 +296,15 @@ function ring(k){stopRing();if(k=='out'){const f=()=>tone('out',cfg.callV*.6);f(
 function stopRing(){clearInterval(ringT);if(ringA){ringA.pause();ringA=null}}
 
 /* ============================================================
-   FIREBASE — транспорт сообщений (Замена P2P)
+   FIREBASE — транспорт сообщений (Исправлен баг с undefined)
    ============================================================ */
 const FB_URL='https://femgram-ba08d-default-rtdb.europe-west1.firebasedatabase.app';
 let fdb=null,fbConnected=false,onlineUsers={},known={},inboxListener=null,searchState={q:'',state:'idle',info:null},searchTimer=null;
 const PROCESSED_KEY=()=>'ng_processed_'+(me?me.user.toLowerCase():'anon');
 let processedIds=new Set();
+
+// Функция для удаления свойства st перед отправкой в Firebase
+const strip = m => { const r = Object.assign({}, m); delete r.st; return r; };
 
 function setNetOk(ok,msg){const n=$('#net');if(!n)return;if(ok)n.className='ok';else{n.className='';n.textContent=msg||'Нет соединения с Firebase'}}
 function setDiag(ok,msg){const d=$('#diag');if(!d)return;if(ok){d.className='ok';d.textContent='🔥 Firebase OK · '+msg;setTimeout(()=>{if(d.className=='ok')d.style.display='none'},4000)}else{d.className='warn';d.textContent='⚠️ '+msg;d.style.display='block'}}
@@ -470,7 +473,7 @@ function sendMsg(p){const ch=cur;if(!ch)return;if(ch.type=='channel'&&ch.owner.t
 async function tx(u,m){
  if(!fdb){m.st='error';save();updTick(m);toast('Firebase не подключён');return}
  try{
-  await pushToInbox(u,{from:me.user.toLowerCase(),info:{user:me.user,name:me.name,avatar:me.avatar||null},d:{t:'msg',m:Object.assign({},m,{st:undefined})}});
+  await pushToInbox(u,{from:me.user.toLowerCase(),info:{user:me.user,name:me.name,avatar:me.avatar||null},d:{t:'msg',m:strip(m)}});
   m.st='ack';save();updTick(m);
  }catch(e){
   m.st='error';save();updTick(m);
@@ -521,8 +524,8 @@ $$('#ptabs button').forEach(b=>b.onclick=()=>panel(b.dataset.t));
 const me_=()=>me.user.toLowerCase();
 const gInfo=c=>({id:c.id,type:c.type,title:c.title,avatar:c.avatar,owner:c.owner,members:c.members});
 const gBroadcast=g=>g.members.forEach(x=>{const u=x.user.toLowerCase();if(u!=me_())pushToInbox(u,{from:me_(),d:{t:'ginfo',g:g.id,members:g.members}}).catch(()=>{})});
-function gRelay(c,m,skip){c.members.forEach(x=>{const u=x.user.toLowerCase();if(u==me_()||u==skip)return;pushToInbox(u,{from:me_(),d:{t:'gmsg',g:c.id,m:Object.assign({},m,{st:undefined})}}).catch(()=>{})})}
-function gSend(c,m){if(c.owner.toLowerCase()==me_()){gRelay(c,m);m.st='sent'}else pushToInbox(c.owner,{from:me_(),d:{t:'gmsg',g:c.id,m:Object.assign({},m,{st:undefined})}}).then(()=>{m.st='sent';save()}).catch(()=>toast('Владелец чата не в сети'))}
+function gRelay(c,m,skip){c.members.forEach(x=>{const u=x.user.toLowerCase();if(u==me_()||u==skip)return;pushToInbox(u,{from:me_(),d:{t:'gmsg',g:c.id,m:strip(m)}}).catch(()=>{})})}
+function gSend(c,m){if(c.owner.toLowerCase()==me_()){gRelay(c,m);m.st='sent'}else pushToInbox(c.owner,{from:me_(),d:{t:'gmsg',g:c.id,m:strip(m)}}).then(()=>{m.st='sent';save()}).catch(()=>toast('Владелец чата не в сети'))}
 function gIn(u,d){const g=st.chats[d.g];if(!g||!d.m||!g.owner)return;const own=g.owner.toLowerCase();
  if(u==own&&own!=me_()){const from=String(d.m.from||u).slice(0,10),m=cleanMsg(d.m,from,String(d.m.name||from).slice(0,30));if(!m||g.msgs.some(x=>x.id==m.id))return;incoming(g,m)}
  else if(own==me_()){if(g.type=='channel'||!g.members.some(x=>x.user.toLowerCase()==u))return;const m=cleanMsg(d.m,u,(known[u]||{}).name);if(!m||g.msgs.some(x=>x.id==m.id))return;incoming(g,m);gRelay(g,m,u)}}
