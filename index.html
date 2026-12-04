@@ -1,241 +1,278 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" data-theme="dark" data-glass="1">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>FemGram</title>
 <style>
-  :root {
-    --bg: radial-gradient(circle at 15% 15%, #1e293b 0%, #090d16 45%, #131126 100%);
-    --me-bg: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(99,102,241,0.28));
-    --me-br: rgba(147,197,253,0.35);
-    --blur: 22px;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: #f8fafc; height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: background 0.4s; }
-  header { padding: 12px 18px; background: rgba(255,255,255,0.06); backdrop-filter: blur(var(--blur)) saturate(160%); -webkit-backdrop-filter: blur(var(--blur)) saturate(160%); border-bottom: 1px solid rgba(255,255,255,0.14); display: flex; justify-content: space-between; align-items: center; z-index: 5; }
-  header h1 { font-size: 19px; font-weight: 700; }
-  .h-right { display: flex; align-items: center; gap: 8px; }
-  .h-btn { font-size: 13px; color: #e0f2fe; background: rgba(255,255,255,0.1); padding: 5px 11px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; font-weight: 600; }
-  .h-btn:hover { background: rgba(255,255,255,0.2); }
-  #status { font-size: 12px; color: #4ade80; background: rgba(255,255,255,0.07); padding: 5px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); }
-  #messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 75%; padding: 11px 15px; border-radius: 18px; background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); backdrop-filter: blur(var(--blur)); -webkit-backdrop-filter: blur(var(--blur)); border: 1px solid rgba(255,255,255,0.18); word-wrap: break-word; animation: pop .15s ease-out; }
-  @keyframes pop { from { transform: scale(.96); opacity: 0; } }
-  .msg.me { align-self: flex-end; background: var(--me-bg); border-color: var(--me-br); }
-  .msg .name { font-size: 12px; font-weight: 600; color: #93c5fd; margin-bottom: 4px; }
-  .msg .time { font-size: 10px; color: rgba(255,255,255,0.55); margin-top: 4px; text-align: right; }
-  .msg img { max-width: 240px; max-height: 260px; border-radius: 12px; display: block; margin-top: 4px; cursor: pointer; }
-  .msg audio { height: 34px; max-width: 230px; margin-top: 4px; filter: invert(0.9) hue-rotate(180deg); }
-  #input-bar { display: flex; padding: 12px 16px; gap: 8px; align-items: center; background: rgba(255,255,255,0.06); backdrop-filter: blur(var(--blur)); border-top: 1px solid rgba(255,255,255,0.14); }
-  #input { flex: 1; padding: 12px 16px; border-radius: 24px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #f8fafc; font-size: 15px; outline: none; }
-  .icon-btn { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.1); color: #fff; font-size: 17px; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-  .icon-btn.rec { background: rgba(239,68,68,0.45); border-color: #f87171; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { transform: scale(1.08); } }
-  .send-btn { padding: 0 20px; height: 42px; border-radius: 24px; border: 1px solid var(--me-br); background: var(--me-bg); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-  .modal { position: fixed; inset: 0; background: rgba(9,13,22,0.82); backdrop-filter: blur(22px); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
-  .card { width: 100%; max-width: 340px; padding: 24px 20px; border-radius: 26px; background: linear-gradient(135deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)); border: 1px solid rgba(255,255,255,0.24); display: flex; flex-direction: column; align-items: center; gap: 13px; }
-  .tabs { display: flex; width: 100%; background: rgba(0,0,0,0.25); padding: 4px; border-radius: 14px; }
-  .tab { flex: 1; padding: 8px; border: none; background: transparent; color: #94a3b8; font-size: 14px; font-weight: 600; border-radius: 10px; cursor: pointer; }
-  .tab.active { background: rgba(255,255,255,0.15); color: #fff; }
-  .card input { width: 100%; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #f8fafc; font-size: 15px; outline: none; }
-  .auth-btn { width: 100%; padding: 12px; border-radius: 14px; border: 1px solid var(--me-br); background: var(--me-bg); color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
-  .saved-wrap { width: 100%; display: flex; flex-direction: column; gap: 8px; }
-  .saved-title { font-size: 12px; color: #94a3b8; }
-  .saved-list { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 12px; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); font-size: 13px; cursor: pointer; }
-  .del { color: #f87171; font-weight: bold; padding: 0 3px; }
-  #err { font-size: 12px; color: #f87171; min-height: 16px; text-align: center; }
-  .theme-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
-  .t-opt { padding: 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; text-align: center; }
+:root{--acc:#7c5cff;--r:16px;--fs:15px;--glass:24px}
+[data-theme=dark]{--bg:#0e1621;--p:#17212b;--p2:#202d3b;--t:#f1f5f9;--s:#8b9bb0;--in:#182533;--line:#ffffff14;--hov:#ffffff0d}
+[data-theme=light]{--bg:#e7ebf0;--p:#fff;--p2:#f1f3f6;--t:#111;--s:#707579;--in:#fff;--line:#0000001a;--hov:#0000000a}
+[data-theme=midnight]{--bg:#05060a;--p:#0b0d14;--p2:#151927;--t:#e8ebff;--s:#7480a8;--in:#131726;--line:#ffffff12;--hov:#ffffff0d}
+[data-theme=aurora]{--bg:#0a1424;--p:#0f1d33;--p2:#18294a;--t:#e6f6ff;--s:#7fa0c0;--in:#14233d;--line:#ffffff14;--hov:#ffffff0d}
+[data-theme=sakura]{--bg:#fdeef3;--p:#fff7fa;--p2:#fde3ec;--t:#3a1c28;--s:#a07082;--in:#fff;--line:#0000001a;--hov:#0000000a}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden}
+body{font:var(--fs)/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--t);background:var(--bg)}
+button,input,textarea{font:inherit;color:inherit;border:0;outline:0;background:none}
+button{cursor:pointer}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+#bg{position:fixed;inset:0;z-index:-1;background:var(--bg);overflow:hidden}
+#bg:before,#bg:after{content:"";position:absolute;width:60vmax;height:60vmax;border-radius:50%;filter:blur(80px);opacity:0;transition:opacity .6s}
+#bg:before{background:var(--acc);left:-15vmax;top:-15vmax;animation:fl 18s ease-in-out infinite alternate}
+#bg:after{background:#ff4fa3;right:-20vmax;bottom:-20vmax;animation:fl 22s ease-in-out infinite alternate-reverse}
+[data-glass="1"] #bg:before,[data-glass="1"] #bg:after{opacity:.42}
+@keyframes fl{to{transform:translate(12vmax,8vmax) scale(1.2)}}
+@keyframes pop{from{opacity:0;transform:scale(.92) translateY(8px);filter:blur(6px)}}
+@keyframes mIn{from{opacity:0;transform:translateY(14px) scale(.96);filter:blur(8px)}}
+.gl{background:var(--p)}
+[data-glass="1"] .gl{background:color-mix(in srgb,var(--p) 42%,transparent)!important;backdrop-filter:blur(var(--glass)) saturate(1.7);-webkit-backdrop-filter:blur(var(--glass)) saturate(1.7);border-color:#ffffff24!important}
+[data-glass="1"] .in .b{background:color-mix(in srgb,var(--p) 55%,transparent);backdrop-filter:blur(14px)}
+.f{background:var(--p2);border-radius:12px;padding:11px 14px;width:100%;border:1px solid transparent;transition:.2s}
+.f:focus{border-color:var(--acc)}
+.btn{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc),#ff5fd2 40%));color:#fff;padding:12px;border-radius:12px;font-weight:600;transition:.2s;width:100%}
+.btn:active{transform:scale(.97)}
+.ib{width:40px;height:40px;border-radius:50%;display:inline-grid;place-items:center;color:var(--s);transition:.2s;flex:none;font-size:18px}
+.ib:hover{background:var(--hov);color:var(--t)}
+.ib.rec{background:#ef4444;color:#fff;animation:pulse 1s infinite}
+@keyframes pulse{50%{transform:scale(1.1)}}
+.av{border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;overflow:hidden;flex:none;background:linear-gradient(135deg,var(--acc),#ff5fd2)}
+#auth,#modal{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:20;overflow:auto;background:#0006;backdrop-filter:blur(10px)}
+.card{width:min(380px,100%);padding:26px 22px;border-radius:24px;display:flex;flex-direction:column;gap:12px;text-align:center;animation:pop .5s ease;border:1px solid var(--line)}
+.logo{font-size:32px;font-weight:800;letter-spacing:1.5px;background:linear-gradient(90deg,var(--acc),#ff5fd2);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--s);font-size:13px}
+.tabs{display:flex;background:var(--p2);border-radius:12px;padding:3px}
+.tabs button{flex:1;padding:8px;border-radius:10px;color:var(--s);transition:.25s;font-weight:600}
+.tabs .on{background:var(--acc);color:#fff}
+#aErr{color:#ff6b6b;font-size:13px;min-height:16px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.chip{display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:12px;background:var(--p2);border:1px solid var(--line);font-size:13px;cursor:pointer}
+.chip b{color:#ff6b6b}
+#app{display:flex;height:100%}
+#side{width:350px;max-width:42%;min-width:280px;display:flex;flex-direction:column;border-right:1px solid var(--line);position:relative}
+#main{flex:1;position:relative;min-width:0;display:flex;flex-direction:column}
+.top{display:flex;gap:8px;padding:10px;align-items:center;border-bottom:1px solid var(--line)}
+.search{flex:1}.search input{width:100%;background:var(--p2);border-radius:20px;padding:9px 16px}
+#list{flex:1;overflow:auto;padding:6px}
+.ci{display:flex;gap:10px;padding:9px 12px;margin:2px 0;border-radius:14px;cursor:pointer;transition:.15s}
+.ci:hover{background:var(--hov)}.ci.on{background:var(--acc);color:#fff}.ci.on .pv,.ci.on .tm{color:#ffffffcc}
+.cm{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.r1{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tm{font-size:12px;color:var(--s)}.pv{color:var(--s);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hd{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);z-index:2}
+#back{display:none}
+.grow{flex:1;min-width:0}
+#ht{font-weight:700}#hs{font-size:12px;color:#2ecc71}
+#msgs{flex:1;overflow-y:auto;padding:14px max(14px,calc((100% - 760px)/2));display:flex;flex-direction:column;gap:4px}
+.m{display:flex;margin:2px 0;animation:mIn .3s ease}
+.m.out{justify-content:flex-end}
+.b{max-width:min(80%,460px);padding:8px 12px 6px;border-radius:var(--r);word-break:break-word;background:var(--in);border:1px solid var(--line);box-shadow:0 2px 6px #0002}
+.out .b{background:linear-gradient(135deg,var(--acc),color-mix(in srgb,var(--acc),#ff5fd2 30%));color:#fff;border-color:transparent;border-bottom-right-radius:5px}
+.in .b{border-bottom-left-radius:5px}
+.au{font-size:12px;font-weight:700;color:var(--acc);margin-bottom:2px}
+.tx{white-space:pre-wrap}
+.mt{float:right;margin:6px 0 -2px 10px;font-size:11px;opacity:.65}
+.b img{max-width:240px;max-height:260px;border-radius:10px;display:block;margin:4px 0;cursor:pointer}
+.b audio{height:34px;max-width:230px;margin:4px 0}
+#bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-top:1px solid var(--line)}
+#msgIn{flex:1;background:var(--p2);border-radius:22px;padding:10px 16px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tbtn{padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--p2);font-size:12px;font-weight:600}
+.tbtn.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 25%,transparent)}
+.colors{display:flex;gap:8px;justify-content:center}
+.cdot{width:28px;height:28px;border-radius:50%;cursor:pointer;border:2px solid #fff4}
+@media(max-width:720px){
+  #side{width:100%;max-width:none}
+  body.inchat #side{display:none}
+  body:not(.inchat) #main{display:none}
+  #back{display:inline-grid}
+}
 </style>
 </head>
 <body>
-<div id="login" class="modal">
-  <div class="card">
-    <h2>💧 FemGram</h2>
+<div id="bg"></div>
+<div id="auth">
+  <div class="card gl">
+    <div class="logo">FEMGRAM</div>
+    <div class="sub">Быстрый и красивый мессенджер</div>
     <div class="tabs">
-      <button class="tab active" id="tLog">Вход</button>
-      <button class="tab" id="tReg">Регистрация</button>
+      <button class="on" id="tLog">Вход</button>
+      <button id="tReg">Регистрация</button>
     </div>
-    <input id="nIn" placeholder="Логин (ник)" maxlength="20" autocomplete="off">
-    <input id="pIn" type="password" placeholder="Пароль" maxlength="30">
-    <div id="err"></div>
-    <button class="auth-btn" id="aBtn">Войти</button>
-    <div class="saved-wrap" id="sWrap" style="display:none;">
-      <div class="saved-title">Аккаунты на этом устройстве:</div>
-      <div class="saved-list" id="sList"></div>
+    <input class="f" id="uIn" placeholder="@юзернейм или имя" maxlength="20">
+    <input class="f" id="pIn" type="password" placeholder="Пароль" maxlength="30">
+    <div id="aErr"></div>
+    <button class="btn" id="aBtn">Войти</button>
+    <div id="accWrap" hidden>
+      <div class="sub" style="margin-bottom:6px">Аккаунты на устройстве:</div>
+      <div class="chips" id="accList"></div>
     </div>
   </div>
 </div>
 
-<div id="themeModal" class="modal" style="display:none;">
-  <div class="card">
-    <h3>🎨 Стиль жидкого стекла</h3>
-    <div class="theme-grid">
-      <div class="t-opt" style="background:linear-gradient(135deg,#1e293b,#131126);" onclick="setTheme('ocean')">🌊 Океан</div>
-      <div class="t-opt" style="background:linear-gradient(135deg,#3b0764,#831843);" onclick="setTheme('neon')">🌸 Неон Роза</div>
-      <div class="t-opt" style="background:linear-gradient(135deg,#064e3b,#0f172a);" onclick="setTheme('emerald')">🌿 Изумруд</div>
-      <div class="t-opt" style="background:linear-gradient(135deg,#451a03,#1c1917);" onclick="setTheme('amber')">🔥 Закат</div>
+<div id="modal" hidden>
+  <div class="card gl">
+    <h3>Настройки стиля</h3>
+    <div class="sub">Тема оформления</div>
+    <div class="tgrid" id="tGrid">
+      <button class="tbtn" data-th="dark">Dark</button>
+      <button class="tbtn" data-th="light">Light</button>
+      <button class="tbtn" data-th="midnight">Midnight</button>
+      <button class="tbtn" data-th="aurora">Aurora</button>
+      <button class="tbtn" data-th="sakura">Sakura</button>
     </div>
-    <div style="width:100%;font-size:13px;color:#cbd5e1;">Размытие стекла: <span id="bVal">22</span>px</div>
-    <input type="range" id="blurRange" min="4" max="40" value="22" style="width:100%;">
-    <button class="auth-btn" onclick="$('themeModal').style.display='none'">Готово</button>
+    <div class="sub">Акцентный цвет</div>
+    <div class="colors" id="cRow">
+      <div class="cdot" style="background:#7c5cff" data-c="#7c5cff"></div>
+      <div class="cdot" style="background:#2ea6ff" data-c="#2ea6ff"></div>
+      <div class="cdot" style="background:#ff4fa3" data-c="#ff4fa3"></div>
+      <div class="cdot" style="background:#10b981" data-c="#10b981"></div>
+      <div class="cdot" style="background:#f59e0b" data-c="#f59e0b"></div>
+    </div>
+    <div class="sub">Жидкое стекло (размытие: <span id="gVal">24</span>px)</div>
+    <input type="range" id="gRng" min="0" max="40" value="24" style="width:100%">
+    <button class="btn" onclick="$('modal').hidden=true">Готово</button>
   </div>
 </div>
 
-<header>
-  <h1>💧 FemGram</h1>
-  <div class="h-right">
-    <button class="h-btn" onclick="$('themeModal').style.display='flex'" title="Настройка цветов">🎨</button>
-    <button class="h-btn" id="userBtn">👤 Гость ⇄</button>
-    <span id="status">онлайн</span>
-  </div>
-</header>
-
-<div id="messages"></div>
-
-<div id="input-bar">
-  <input type="file" id="imgFile" accept="image/*" style="display:none;">
-  <button class="icon-btn" id="imgBtn" disabled title="Отправить картинку">📎</button>
-  <button class="icon-btn" id="micBtn" disabled title="Записать голосовое">🎤</button>
-  <input id="input" placeholder="Сообщение..." disabled>
-  <button class="send-btn" id="sendBtn" disabled>➤</button>
+<div id="app">
+  <aside id="side" class="gl">
+    <div class="top">
+      <button class="ib" onclick="$('modal').hidden=false" title="Оформление">🎨</button>
+      <div class="search"><input id="srch" placeholder="Поиск чатов…"></div>
+      <button class="ib" id="swBtn" title="Сменить аккаунт">👤</button>
+    </div>
+    <div id="list"></div>
+  </aside>
+  <main id="main">
+    <div id="hd" class="gl">
+      <button class="ib" id="back">←</button>
+      <div class="av" id="hav" style="width:38px;height:38px">💧</div>
+      <div class="grow">
+        <div id="ht">Общий чат FemGram</div>
+        <div id="hs">онлайн</div>
+      </div>
+    </div>
+    <div id="msgs"></div>
+    <div id="bar" class="gl">
+      <input type="file" id="imgF" accept="image/*" hidden>
+      <button class="ib" id="imgB" title="Фото">📎</button>
+      <button class="ib" id="micB" title="Голосовое">🎤</button>
+      <input id="msgIn" placeholder="Сообщение...">
+      <button class="ib" id="sndB" style="color:var(--acc);font-weight:700">➤</button>
+    </div>
+  </main>
 </div>
 <script>
-  let me = "", reg = false, recorder = null, chunks = [];
-  const $ = id => document.getElementById(id);
-  const chan = ("BroadcastChannel" in window) ? new BroadcastChannel("femgram_sync") : null;
-  const themes = {
-    ocean: { bg: "radial-gradient(circle at 15% 15%, #1e293b 0%, #090d16 45%, #131126 100%)", me: "linear-gradient(135deg, rgba(56,189,248,0.28), rgba(99,102,241,0.28))", br: "rgba(147,197,253,0.35)" },
-    neon: { bg: "radial-gradient(circle at 15% 15%, #4a044e 0%, #0f0718 50%, #500724 100%)", me: "linear-gradient(135deg, rgba(244,114,182,0.32), rgba(168,85,247,0.32))", br: "rgba(244,114,182,0.45)" },
-    emerald: { bg: "radial-gradient(circle at 15% 15%, #064e3b 0%, #061214 50%, #0f172a 100%)", me: "linear-gradient(135deg, rgba(52,211,153,0.28), rgba(6,182,212,0.28))", br: "rgba(52,211,153,0.4)" },
-    amber: { bg: "radial-gradient(circle at 15% 15%, #78350f 0%, #120c08 50%, #291510 100%)", me: "linear-gradient(135deg, rgba(251,146,60,0.32), rgba(244,63,94,0.28))", br: "rgba(251,146,60,0.4)" }
-  };
+const $=id=>document.getElementById(id),chan="BroadcastChannel"in window?new BroadcastChannel("fg_neo"):null;
+let me="",reg=false,chat="general",rec=null,chunks=[];
+const chats=[
+  {id:"general",name:"Общий чат FemGram",av:"💧",sub:"Все участники"},
+  {id:"saved",name:"Избранное",av:"⭐",sub:"Личные заметки"},
+  {id:"news",name:"Канал FemGram",av:"📢",sub:"Новости проекта"}
+];
 
-  function setTheme(k) {
-    const t = themes[k] || themes.ocean;
-    document.documentElement.style.setProperty("--bg", t.bg);
-    document.documentElement.style.setProperty("--me-bg", t.me);
-    document.documentElement.style.setProperty("--me-br", t.br);
-    localStorage.setItem("fg_theme", k);
-  }
-  $("blurRange").oninput = e => {
-    const v = e.target.value;
-    $("bVal").textContent = v;
-    document.documentElement.style.setProperty("--blur", v + "px");
-    localStorage.setItem("fg_blur", v);
-  };
-  setTheme(localStorage.getItem("fg_theme") || "ocean");
-  const sb = localStorage.getItem("fg_blur");
-  if (sb) { $("blurRange").value = sb; $("bVal").textContent = sb; document.documentElement.style.setProperty("--blur", sb + "px"); }
+function applyStyle(){
+  const th=localStorage.getItem("fg_th")||"dark",ac=localStorage.getItem("fg_ac")||"#7c5cff",gl=localStorage.getItem("fg_gl")??"24";
+  document.documentElement.dataset.theme=th;
+  document.documentElement.dataset.glass=+gl>0?"1":"0";
+  document.documentElement.style.setProperty("--acc",ac);
+  document.documentElement.style.setProperty("--glass",gl+"px");
+  $("gRng").value=gl;$("gVal").textContent=gl;
+  document.querySelectorAll(".tbtn").forEach(b=>b.classList.toggle("on",b.dataset.th===th));
+}
+$("tGrid").onclick=e=>{if(e.target.dataset.th){localStorage.setItem("fg_th",e.target.dataset.th);applyStyle();}};
+$("cRow").onclick=e=>{if(e.target.dataset.c){localStorage.setItem("fg_ac",e.target.dataset.c);applyStyle();}};
+$("gRng").oninput=e=>{localStorage.setItem("fg_gl",e.target.value);applyStyle();};
+applyStyle();
 
-  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
-  $("tLog").onclick = () => { reg = false; $("tLog").className = "tab active"; $("tReg").className = "tab"; $("aBtn").textContent = "Войти"; $("err").textContent = ""; };
-  $("tReg").onclick = () => { reg = true; $("tReg").className = "tab active"; $("tLog").className = "tab"; $("aBtn").textContent = "Создать аккаунт"; $("err").textContent = ""; };
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$("tLog").onclick=()=>{reg=false;$("tLog").className="on";$("tReg").className="";$("aBtn").textContent="Войти";$("aErr").textContent="";};
+$("tReg").onclick=()=>{reg=true;$("tReg").className="on";$("tLog").className="";$("aBtn").textContent="Создать аккаунт";$("aErr").textContent="";};
 
-  function getAccs() { try { return JSON.parse(localStorage.getItem("fg_accs") || "[]"); } catch (e) { return []; } }
-  function saveAcc(name, pass) {
-    const list = getAccs().filter(a => a.name.toLowerCase() !== name.toLowerCase());
-    list.unshift({ name, pass });
-    localStorage.setItem("fg_accs", JSON.stringify(list));
-    localStorage.setItem("fg_cur", name);
-    renderAccs();
-  }
-  function renderAccs() {
-    const list = getAccs();
-    $("sWrap").style.display = list.length ? "flex" : "none";
-    $("sList").innerHTML = "";
-    list.forEach(a => {
-      const d = document.createElement("div"); d.className = "chip";
-      const sp = document.createElement("span"); sp.textContent = "👤 " + a.name;
-      const x = document.createElement("span"); x.className = "del"; x.textContent = "×";
-      d.append(sp, x);
-      d.onclick = e => { if (e.target === x) { localStorage.setItem("fg_accs", JSON.stringify(getAccs().filter(i => i.name !== a.name))); renderAccs(); } else enter(a.name); };
-      $("sList").appendChild(d);
-    });
-  }
+const getAccs=()=>{try{return JSON.parse(localStorage.getItem("fg_accs")||"[]")}catch{return[]}};
+function saveAcc(n,p){const l=getAccs().filter(a=>a.n.toLowerCase()!==n.toLowerCase());l.unshift({n,p});localStorage.setItem("fg_accs",JSON.stringify(l));renderAccs();}
+function renderAccs(){
+  const l=getAccs();$("accWrap").hidden=!l.length;$("accList").innerHTML="";
+  l.forEach(a=>{
+    const d=document.createElement("div");d.className="chip";d.innerHTML=`<span>${esc(a.n)}</span><b>×</b>`;
+    d.onclick=e=>{if(e.target.tagName==="B"){localStorage.setItem("fg_accs",JSON.stringify(getAccs().filter(i=>i.n!==a.n)));renderAccs();}else enter(a.n);};
+    $("accList").appendChild(d);
+  });
+}
 
-  function auth() {
-    const name = $("nIn").value.trim(), pass = $("pIn").value.trim();
-    $("err").textContent = "";
-    if (name.length < 2) return $("err").textContent = "Ник от 2 символов";
-    if (pass.length < 3) return $("err").textContent = "Пароль от 3 символов";
-    const found = getAccs().find(a => a.name.toLowerCase() === name.toLowerCase());
-    if (reg) { if (found) return $("err").textContent = "Ник уже занят"; saveAcc(name, pass); enter(name); }
-    else { if (!found) return $("err").textContent = "Нажми «Регистрация»"; if (found.pass !== pass) return $("err").textContent = "Неверный пароль"; saveAcc(found.name, pass); enter(found.name); }
-  }
-  $("aBtn").onclick = auth; $("pIn").onkeydown = e => { if (e.key === "Enter") auth(); };
+function auth(){
+  const n=$("uIn").value.trim(),p=$("pIn").value.trim();$("aErr").textContent="";
+  if(n.length<2)return $("aErr").textContent="От 2 символов";
+  if(p.length<3)return $("aErr").textContent="Пароль от 3 символов";
+  const f=getAccs().find(a=>a.n.toLowerCase()===n.toLowerCase());
+  if(reg){if(f)return $("aErr").textContent="Ник занят";saveAcc(n,p);enter(n);}
+  else{if(!f)return $("aErr").textContent="Нажми «Регистрация»";if(f.p!==p)return $("aErr").textContent="Неверный пароль";saveAcc(f.n,p);enter(f.n);}
+}
+$("aBtn").onclick=auth;$("pIn").onkeydown=e=>{if(e.key==="Enter")auth();};
+$("swBtn").onclick=()=>{$("uIn").value="";$("pIn").value="";$("aErr").textContent="";renderAccs();$("auth").hidden=false;};
+$("back").onclick=()=>document.body.classList.remove("inchat");
 
-  function getMsgs() { try { return JSON.parse(localStorage.getItem("fg_msgs") || "[]"); } catch (e) { return []; } }
-  function pushMsg(obj) {
-    const list = getMsgs(); list.push(obj); if (list.length > 80) list.shift();
-    try { localStorage.setItem("fg_msgs", JSON.stringify(list)); } catch (e) { alert("Память переполнена, очисти старые медиа"); }
-    renderAll(); if (chan) chan.postMessage("upd");
-  }
-  function renderAll() {
-    $("messages").innerHTML = "";
-    getMsgs().forEach(m => {
-      const mine = m.name === me, d = document.createElement("div");
-      d.className = "msg" + (mine ? " me" : "");
-      const t = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      let body = m.img ? '<img src="' + m.img + '" onclick="window.open(this.src)">' : (m.audio ? '<audio controls src="' + m.audio + '"></audio>' : '<div>' + esc(m.text) + '</div>');
-      d.innerHTML = (mine ? "" : '<div class="name">' + esc(m.name) + '</div>') + body + '<div class="time">' + t + '</div>';
-      $("messages").appendChild(d);
-    });
-    $("messages").scrollTop = $("messages").scrollHeight;
-  }
+function enter(n){me=n;localStorage.setItem("fg_cur",n);$("auth").hidden=true;document.body.classList.add("inchat");renderList();renderMsgs();}
 
-  function enter(name) {
-    me = name; localStorage.setItem("fg_cur", name); $("userBtn").textContent = "👤 " + me + " ⇄"; $("login").style.display = "none";
-    ["input","sendBtn","imgBtn","micBtn"].forEach(id => $(id).disabled = false);
-    renderAll();
-  }
-  $("userBtn").onclick = () => { $("nIn").value = ""; $("pIn").value = ""; $("err").textContent = ""; renderAccs(); $("login").style.display = "flex"; };
+const getAllMsgs=()=>{try{return JSON.parse(localStorage.getItem("fg_m2")||"{}")}catch{return{}}};
+function pushMsg(obj){
+  const all=getAllMsgs();if(!all[chat])all[chat]=[];all[chat].push(obj);if(all[chat].length>80)all[chat].shift();
+  try{localStorage.setItem("fg_m2",JSON.stringify(all));}catch{alert("Память заполнена");}
+  renderList();renderMsgs();if(chan)chan.postMessage("u");
+}
 
-  function send() { const text = $("input").value.trim(); if (!text) return; $("input").value = ""; pushMsg({ name: me, text, ts: Date.now() }); }
-  $("sendBtn").onclick = send; $("input").onkeydown = e => { if (e.key === "Enter") send(); };
+function renderList(){
+  const q=$("srch").value.trim().toLowerCase(),all=getAllMsgs();$("list").innerHTML="";
+  chats.filter(c=>c.name.toLowerCase().includes(q)).forEach(c=>{
+    const arr=all[c.id]||[],last=arr[arr.length-1];
+    const pv=last?(last.img?"🖼 Фото":last.aud?"🎤 Голосовое":last.tx):c.sub;
+    const tm=last?new Date(last.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"";
+    const d=document.createElement("div");d.className="ci"+(c.id===chat?" on":"");
+    d.innerHTML=`<div class="av" style="width:46px;height:46px;font-size:20px">${c.av}</div><div class="cm"><div class="r1"><div class="nm">${c.name}</div><div class="tm">${tm}</div></div><div class="pv">${esc(pv)}</div></div>`;
+    d.onclick=()=>{chat=c.id;$("ht").textContent=c.name;$("hav").textContent=c.av;document.body.classList.add("inchat");renderList();renderMsgs();};
+    $("list").appendChild(d);
+  });
+}
+$("srch").oninput=renderList;
 
-  // Отправка картинок со сжатием
-  $("imgBtn").onclick = () => $("imgFile").click();
-  $("imgFile").onchange = e => {
-    const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        const c = document.createElement("canvas"), scale = Math.min(1, 600 / img.width);
-        c.width = img.width * scale; c.height = img.height * scale;
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        pushMsg({ name: me, img: c.toDataURL("image/jpeg", 0.7), ts: Date.now() });
-      };
-      img.src = ev.target.result;
-    };
-    r.readAsDataURL(f); $("imgFile").value = "";
-  };
+function renderMsgs(){
+  const arr=getAllMsgs()[chat]||[];$("msgs").innerHTML="";
+  arr.forEach(m=>{
+    const out=m.n===me,d=document.createElement("div");d.className="m "+(out?"out":"in");
+    const t=new Date(m.ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"});
+    const body=m.img?`<img src="${m.img}" onclick="window.open(this.src)">`:m.aud?`<audio controls src="${m.aud}"></audio>`:`<div class="tx">${esc(m.tx)}</div>`;
+    d.innerHTML=`<div class="b">${out?"":`<div class="au">${esc(m.n)}</div>`}${body}<span class="mt">${t}</span></div>`;
+    $("msgs").appendChild(d);
+  });
+  $("msgs").scrollTop=$("msgs").scrollHeight;
+}
 
-  // Запись голосовых сообщений
-  $("micBtn").onclick = async () => {
-    if (recorder && recorder.state === "recording") { recorder.stop(); $("micBtn").classList.remove("rec"); return; }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      recorder = new MediaRecorder(stream); chunks = [];
-      recorder.ondataavailable = e => chunks.push(e.data);
-      recorder.onstop = () => {
-        stream.getTracks().forEach(t => t.stop());
-        const rd = new FileReader();
-        rd.onloadend = () => pushMsg({ name: me, audio: rd.result, ts: Date.now() });
-        rd.readAsDataURL(new Blob(chunks, { type: "audio/webm" }));
-      };
-      recorder.start(); $("micBtn").classList.add("rec");
-    } catch (e) { alert("Разреши доступ к микрофону в браузере"); }
-  };
+function send(){const tx=$("msgIn").value.trim();if(!tx)return;$("msgIn").value="";pushMsg({n:me,tx,ts:Date.now()});}
+$("sndB").onclick=send;$("msgIn").onkeydown=e=>{if(e.key==="Enter")send();};
 
-  if (chan) chan.onmessage = () => renderAll();
-  window.onstorage = () => renderAll();
-  renderAccs();
-  const cur = localStorage.getItem("fg_cur");
-  if (cur) enter(cur);
+$("imgB").onclick=()=>$("imgF").click();
+$("imgF").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=ev=>{const im=new Image();im.onload=()=>{const c=document.createElement("canvas"),s=Math.min(1,600/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);pushMsg({n:me,img:c.toDataURL("image/jpeg",0.7),ts:Date.now()});};im.src=ev.target.result;};
+  r.readAsDataURL(f);$("imgF").value="";
+};
+
+$("micB").onclick=async()=>{
+  if(rec&&rec.state==="recording"){rec.stop();$("micB").classList.remove("rec");return;}
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});rec=new MediaRecorder(st);chunks=[];
+    rec.ondataavailable=e=>chunks.push(e.data);
+    rec.onstop=()=>{st.getTracks().forEach(t=>t.stop());const rd=new FileReader();rd.onloadend=()=>pushMsg({n:me,aud:rd.result,ts:Date.now()});rd.readAsDataURL(new Blob(chunks,{type:"audio/webm"}));};
+    rec.start();$("micB").classList.add("rec");
+  }catch{alert("Разреши микрофон в браузере");}
+};
+
+if(chan)chan.onmessage=()=>{renderList();renderMsgs();};
+window.onstorage=()=>{renderList();renderMsgs();};
+renderAccs();const cur=localStorage.getItem("fg_cur");if(cur)enter(cur);
 </script>
 </body>
 </html>
