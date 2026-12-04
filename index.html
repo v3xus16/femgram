@@ -162,6 +162,10 @@ select.f{width:auto}
 .cbtn{width:62px;height:62px;border-radius:50%;background:#ffffff30;color:var(--t);display:grid;place-items:center;transition:.2s}
 .cbtn.off{background:#fff;color:#222}.cbtn.red{background:#ff3b30;color:#fff}.cbtn.green{background:#25d366;color:#fff;animation:rg 1.2s infinite}
 @keyframes rg{50%{transform:scale(1.12)}}
+/* диагностика */
+#diag{position:fixed;bottom:8px;left:8px;background:#000a;color:#fff;padding:6px 10px;border-radius:8px;font:11px/1.3 ui-monospace,monospace;z-index:9999;max-width:280px;cursor:pointer;display:none}
+#diag.warn{background:#e5484d;display:block}
+#diag.ok{background:#22c55e;display:block}
 @media(max-width:760px){
 #side{width:100%;max-width:none}
 #main{position:fixed;inset:0;transform:translateX(100%);transition:transform .3s;z-index:5;background-color:var(--bg)}
@@ -239,410 +243,344 @@ select.f{width:auto}
  </div>
 </div>
 <audio id="ra" hidden></audio>
-
-<script>
-'use strict';
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const E = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h != null) e.innerHTML = h; return e; };
-const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const I = {
-  menu: 'M3 6h18M3 12h18M3 18h18', send: 'M22 2L11 13M22 2l-7 20-4-9-9-4z',
-  mic: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8',
-  clip: 'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',
-  smile: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01',
-  phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
-  video: 'M23 7l-7 5 7 5zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
-  back: 'M19 12H5M12 19l-7-7 7-7', x: 'M18 6L6 18M6 6l12 12', plus: 'M12 5v14M5 12h14',
-  play: 'M6 4l14 8-14 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
-  file: 'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7',
-  users: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
-  mega: 'M3 11v2l15 6V5zM7 13v5a2 2 0 0 0 4 0v-3',
-  bot: 'M6 8h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 8V4M8 14h.01M16 14h.01',
-  trash: 'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',
-  reply: 'M9 17l-5-5 5-5M20 18v-2a4 4 0 0 0-4-4H4',
-  copy: 'M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
-  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-  out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
-  pen: 'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',
-  link: 'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'
-};
-const ic = (n, s = 22) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${n == 'play' || n == 'pause' ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${I[n] || I.user}"/></svg>`;
-const icons = r => (r || document).querySelectorAll('[data-i]').forEach(e => e.innerHTML = ic(e.dataset.i, +e.dataset.s || 22));
-const DB = {
-  o: null,
-  open() { return this.o || (this.o = new Promise((r, j) => { const q = indexedDB.open('neogramm', 1); q.onupgradeneeded = () => q.result.createObjectStore('k'); q.onsuccess = () => r(q.result); q.onerror = () => j(q.error); })); },
-  async get(k) { const d = await this.open(); return new Promise(r => { const q = d.transaction('k').objectStore('k').get(k); q.onsuccess = () => r(q.result); q.onerror = () => r(); }); },
-  async set(k, v) { const d = await this.open(); return new Promise(r => { const t = d.transaction('k', 'readwrite'); t.objectStore('k').put(v, k); t.oncomplete = () => r(); t.onerror = () => r(); }); }
-};
-let me, st, cur, accs = {}, rep = null, stick = true;
-let cfg = { theme: 'dark', acc: '#7c5cff', glass: 1, blur: 24, mb: 1, mba: 4, fs: 15, rad: 16, anim: 1, ntf: 'pop', ntfV: .6 };
-const saveCfg = () => DB.set('cfg', cfg);
-let sv; const save = () => { clearTimeout(sv); sv = setTimeout(() => st && me && DB.set('st:' + me.user.toLowerCase(), st), 200); };
-function applyCfg() { const h = document.documentElement; h.dataset.theme = cfg.theme; h.dataset.glass = cfg.glass ? 1 : 0; h.style.setProperty('--acc', cfg.acc); h.style.setProperty('--glass', cfg.blur + 'px'); h.style.setProperty('--fs', cfg.fs + 'px'); h.style.setProperty('--r', cfg.rad + 'px'); h.classList.toggle('noanim', !cfg.anim); }
-const col = s => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return `hsl(${Math.abs(h) % 360} 60% 50%)`; };
-const av = (o, s = 48) => { const n = o.title || o.name || o.user || '?'; return `<div class="av" style="width:${s}px;height:${s}px;font-size:${s * .42}px;${o.avatar ? '' : 'background:' + col(o.user || n)}">${o.avatar ? '<img>' : esc(n[0].toUpperCase())}</div>`; };
-const setAv = (el, o) => { const i = el.querySelector('img'); if (i && o.avatar) i.src = o.avatar; };
-const fmtT = t => new Date(t).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' });
-const dayK = t => new Date(t).toDateString();
-const dayL = t => { const d = new Date(t), n = new Date(); if (d.toDateString() == n.toDateString()) return 'Сегодня'; if (new Date(n - 864e5).toDateString() == d.toDateString()) return 'Вчера'; return d.toLocaleDateString('ru', { day: 'numeric', month: 'long' }); };
-const fmtL = t => dayK(t) == dayK(Date.now()) ? fmtT(t) : new Date(t).toLocaleDateString('ru', { day: '2-digit', month: '2-digit' });
-const fmtD = s => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const fmtS = n => n > 1e6 ? (n / 1e6).toFixed(1) + ' МБ' : Math.max(1, Math.round(n / 1e3)) + ' КБ';
-const lnk = t => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>');
-const seg = s => window.Intl && Intl.Segmenter ? [...new Intl.Segmenter().segment(s)].map(x => x.segment) : Array.from(s);
-const rd = f => new Promise(r => { const x = new FileReader(); x.onload = () => r(x.result); x.readAsDataURL(f); });
-function toast(t) { const e = E('div', 'toast', esc(t)); document.body.append(e); setTimeout(() => e.remove(), 2800); }
-function shrink(f, max, q, type = 'image/jpeg') { return new Promise(r => { const u = URL.createObjectURL(f), i = new Image(); i.onload = () => { let w = i.width, h = i.height; const k = Math.min(1, max / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); const c = E('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); if (type == 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); } x.drawImage(i, 0, 0, w, h); URL.revokeObjectURL(u); r(c.toDataURL(type, q)); }; i.onerror = () => r(null); i.src = u; }); }
-async function H(s) { if (window.crypto && crypto.subtle) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); } let h = 5381; for (const c of s) h = ((h * 33) ^ c.charCodeAt(0)) >>> 0; return '' + h; }
-function pickImg(el, cb, size = 128) { const f = E('input'); f.type = 'file'; f.accept = 'image/*'; f.onchange = async () => { if (!f.files[0]) return; const d = await shrink(f.files[0], size, .85); if (d) { el.style.backgroundImage = `url(${d})`; el.innerHTML = ''; cb(d); } }; el.onclick = () => f.click(); }
-function modal(t, h) { const o = E('div', 'ov'), m = E('div', 'md gl', '<div class="mh"><b>' + t + '</b><button class="ib xx" data-i="x"></button></div><div class="mb">' + h + '</div>'); o.append(m); document.body.append(o); icons(m); m.close = () => { o.classList.add('out'); setTimeout(() => o.remove(), 200); }; o.onclick = e => { if (e.target == o) m.close(); }; m.querySelector('.xx').onclick = m.close; return m; }
-function popMenu(items, x, y) { $$('.pm').forEach(e => e.remove()); const m = E('div', 'pm gl'); items.forEach(([i, t, f, red]) => { const b = E('button', 'pi' + (red ? ' red' : ''), ic(i, 18) + '<span>' + esc(t) + '</span>'); b.onclick = () => { m.remove(); f(); }; m.append(b); }); document.body.append(m); const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; setTimeout(() => addEventListener('click', () => m.remove(), { once: true }), 0); }
-let AC; const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
-function pingNtf() { if (cfg.ntf == 'none') return; try { const a = ac(); if (a.state == 'suspended') a.resume(); const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.001, cfg.ntfV * .4), t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.start(t); o.stop(t + .18); } catch {} }
-</script>
+<div id="diag"></div>
 
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 <script>
-/* === Firebase Realtime DB — транспорт сообщений + поиск + presence === */
-let fdb = null;
-try {
-  if (typeof firebase !== 'undefined') {
-    firebase.initializeApp({
-      databaseURL: 'https://femgram-ba08d-default-rtdb.europe-west1.firebasedatabase.app'
-    });
-    fdb = firebase.database();
-  } else {
-    console.error('Firebase SDK не загрузился');
+'use strict';
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const E=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const I={menu:'M3 6h18M3 12h18M3 18h18',send:'M22 2L11 13M22 2l-7 20-4-9-9-4z',mic:'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8',clip:'M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48',smile:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01',phone:'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',video:'M23 7l-7 5 7 5zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',camoff:'M23 7l-7 5 7 5zM3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM1 1l22 22',back:'M19 12H5M12 19l-7-7 7-7',x:'M18 6L6 18M6 6l12 12',plus:'M12 5v14M5 12h14',set:'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',play:'M6 4l14 8-14 8z',pause:'M6 4h4v16H6zM14 4h4v16h-4z',file:'M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM13 2v7h7',users:'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',mega:'M3 11v2l15 6V5zM7 13v5a2 2 0 0 0 4 0v-3',bot:'M6 8h12a3 3 0 0 1 3 3v6a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3v-6a3 3 0 0 1 3-3zM12 8V4M8 14h.01M16 14h.01',trash:'M3 6h18M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6M10 11v6M14 11v6M9 6V4h6v2',reply:'M9 17l-5-5 5-5M20 18v-2a4 4 0 0 0-4-4H4',copy:'M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',user:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',out:'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',pen:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z',mute:'M1 1l22 22M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6M17 16.95A7 7 0 0 1 5 12v-2M19 10v2a7 7 0 0 1-.11 1.23M12 19v4M8 23h8',hang:'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72',link:'M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'};
+const ic=(n,s=22)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="${n=='play'||n=='pause'?'currentColor':'none'}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${I[n]}"/></svg>`;
+const icons=r=>(r||document).querySelectorAll('[data-i]').forEach(e=>e.innerHTML=ic(e.dataset.i,+e.dataset.s||22));
+
+/* ---------- storage ---------- */
+const DB={o:null,open(){return this.o||(this.o=new Promise((r,j)=>{const q=indexedDB.open('neogramm',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}))},
+async get(k){const d=await this.open();return new Promise(r=>{const q=d.transaction('k').objectStore('k').get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()})},
+async set(k,v){const d=await this.open();return new Promise(r=>{const t=d.transaction('k','readwrite');t.objectStore('k').put(v,k);t.oncomplete=()=>r();t.onerror=()=>r()})}};
+let me,st,cur,accs={},rep=null,stick=true;
+let cfg={theme:'dark',acc:'#7c5cff',glass:0,blur:24,mb:1,mba:4,fs:15,rad:16,anim:1,ntf:'pop',ntfV:.6};
+const saveCfg=()=>DB.set('cfg',cfg);
+let sv;const save=()=>{clearTimeout(sv);sv=setTimeout(()=>st&&me&&DB.set('st:'+me.user.toLowerCase(),st),300)};
+function applyCfg(){const h=document.documentElement;h.dataset.theme=cfg.theme;h.dataset.glass=cfg.glass?1:0;h.style.setProperty('--acc',cfg.acc);h.style.setProperty('--glass',cfg.blur+'px');h.style.setProperty('--fs',cfg.fs+'px');h.style.setProperty('--r',cfg.rad+'px');h.classList.toggle('noanim',!cfg.anim)}
+
+/* ---------- helpers ---------- */
+const col=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return`hsl(${Math.abs(h)%360} 60% 50%)`};
+const av=(o,s=48)=>{const n=o.title||o.name||o.user||'?';return`<div class="av" style="width:${s}px;height:${s}px;font-size:${s*.42}px;${o.avatar?'':'background:'+col(o.user||n)}">${o.avatar?'<img>':esc(n[0].toUpperCase())}</div>`};
+const setAv=(el,o)=>{const i=el.querySelector('img');if(i&&o.avatar)i.src=o.avatar};
+const fmtT=t=>new Date(t).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'});
+const dayK=t=>new Date(t).toDateString();
+const dayL=t=>{const d=new Date(t),n=new Date();if(d.toDateString()==n.toDateString())return'Сегодня';if(new Date(n-864e5).toDateString()==d.toDateString())return'Вчера';return d.toLocaleDateString('ru',{day:'numeric',month:'long'})};
+const fmtL=t=>dayK(t)==dayK(Date.now())?fmtT(t):new Date(t).toLocaleDateString('ru',{day:'2-digit',month:'2-digit'});
+const fmtD=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const fmtS=n=>n>1e6?(n/1e6).toFixed(1)+' МБ':Math.max(1,Math.round(n/1e3))+' КБ';
+const lnk=t=>esc(t).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+const okImg=x=>typeof x=='string'&&x.length<3e5&&/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(x)?x:null;
+const seg=s=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter().segment(s)].map(x=>x.segment):Array.from(s);
+const rd=f=>new Promise(r=>{const x=new FileReader();x.onload=()=>r(x.result);x.readAsDataURL(f)});
+function toast(t){const e=E('div','toast',esc(t));document.body.append(e);setTimeout(()=>e.remove(),2800)}
+function shrink(f,max,q,type='image/jpeg'){return new Promise(r=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{let w=i.width,h=i.height;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=E('canvas');c.width=w;c.height=h;const x=c.getContext('2d');if(type=='image/jpeg'){x.fillStyle='#fff';x.fillRect(0,0,w,h)}x.drawImage(i,0,0,w,h);URL.revokeObjectURL(u);r(c.toDataURL(type,q))};i.onerror=()=>r(null);i.src=u})}
+async function H(s){if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}let h=5381;for(const c of s)h=((h*33)^c.charCodeAt(0))>>>0;return''+h}
+function pickImg(el,cb,size=128){const f=E('input');f.type='file';f.accept='image/*';f.onchange=async()=>{if(!f.files[0])return;const d=await shrink(f.files[0],size,.85);if(d){el.style.backgroundImage=`url(${d})`;el.innerHTML='';cb(d)}};el.onclick=()=>f.click()}
+function modal(t,h){const o=E('div','ov'),m=E('div','md gl','<div class="mh"><b>'+t+'</b><button class="ib xx" data-i="x"></button></div><div class="mb">'+h+'</div>');o.append(m);document.body.append(o);icons(m);m.close=()=>{o.classList.add('out');setTimeout(()=>o.remove(),200)};o.onclick=e=>{if(e.target==o)m.close()};m.querySelector('.xx').onclick=m.close;return m}
+function popMenu(items,x,y){$$('.pm').forEach(e=>e.remove());const m=E('div','pm gl');items.forEach(([i,t,f,red])=>{const b=E('button','pi'+(red?' red':''),ic(i,18)+'<span>'+esc(t)+'</span>');b.onclick=()=>{m.remove();f()};m.append(b)});document.body.append(m);const r=m.getBoundingClientRect();m.style.left=Math.max(8,Math.min(x,innerWidth-r.width-8))+'px';m.style.top=Math.max(8,Math.min(y,innerHeight-r.height-8))+'px';setTimeout(()=>addEventListener('click',()=>m.remove(),{once:true}),0)}
+
+/* ---------- sounds ---------- */
+let AC;const ac=()=>(AC=AC||new(window.AudioContext||window.webkitAudioContext)());
+function pingNtf(){if(cfg.ntf=='none')return;try{const a=ac();if(a.state=='suspended')a.resume();const t=a.currentTime,o=a.createOscillator(),g=a.createGain();o.type='triangle';o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.001,cfg.ntfV*.4),t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.16);o.start(t);o.stop(t+.18)}catch(e){}}
+
+/* ============================================================
+   FIREBASE — транспорт сообщений, присутствие, поиск
+   ============================================================ */
+const FB_URL='https://femgram-ba08d-default-rtdb.europe-west1.firebasedatabase.app';
+let fdb=null,fbConnected=false,lastFbErr='';
+let onlineUsers={},known={},inboxListener=null,searchState={q:'',state:'idle',info:null},searchTimer=null;
+const PROCESSED_KEY=()=>'ng_processed_'+(me?me.user.toLowerCase():'anon');
+let processedIds=new Set();
+
+function setNetOk(ok,msg){const n=$('#net');if(!n)return;if(ok)n.className='ok';else{n.className='';n.textContent=msg||'Нет соединения с Firebase'}}
+function setDiag(ok,msg){const d=$('#diag');if(!d)return;if(ok){d.className='ok';d.textContent='🔥 Firebase OK · '+msg;setTimeout(()=>{if(d.className=='ok')d.style.display='none'},4000)}else{d.className='warn';d.textContent='⚠️ '+msg;d.style.display='block'}}
+
+function initFirebase(){
+ if(typeof firebase==='undefined'){setDiag(0,'Firebase SDK не загрузился');return Promise.resolve(false)}
+ try{
+  if(!firebase.apps.length)firebase.initializeApp({databaseURL:FB_URL});
+  fdb=firebase.database();
+ }catch(e){setDiag(0,'init: '+e.message);return Promise.resolve(false)}
+ return new Promise(resolve=>{
+  const t=setTimeout(()=>{setDiag(0,'Таймаут подключения к Firebase');resolve(false)},8000);
+  fdb.ref('.info/connected').on('value',snap=>{
+   const ok=snap.val()===true;
+   fbConnected=ok;
+   setNetOk(ok);
+   if(ok&&fdb){
+    clearTimeout(t);
+    // Проверяем права записи
+    const testId=uid();
+    fdb.ref('_diag/'+testId).set({ts:Date.now()})
+     .then(()=>fdb.ref('_diag/'+testId).remove())
+     .then(()=>setDiag(1,'запись разрешена'))
+     .catch(e=>{lastFbErr=e.message||String(e);setDiag(0,'Firebase не разрешает запись — установи Rules: {".read":true,".write":true}');setNetOk(0,'Firebase: доступ запрещён (проверь Rules)')});
+    resolve(true);
+   }
+  });
+ });
+}
+
+function setupFirebase(){
+ if(!fdb||!me)return;
+ const u=me.user.toLowerCase();
+ // 1) Карточка пользователя в глобальном каталоге
+ fdb.ref('dir/'+u).update({user:me.user,name:me.name,avatar:me.avatar||null,ts:Date.now()})
+  .catch(e=>{lastFbErr=e.message;setDiag(0,'dir: '+e.message)});
+ // 2) Presence
+ const presRef=fdb.ref('online/'+u);
+ presRef.onDisconnect().remove();
+ if(fbConnected)presRef.set({user:me.user,name:me.name,ts:Date.now()});
+ // 3) Список онлайн
+ fdb.ref('online').on('value',snap=>{onlineUsers=snap.val()||{};renderList();if(cur)updHead()});
+ // 4) Входящие
+ listenInbox();
+}
+
+function listenInbox(){
+ if(!fdb||!me)return;
+ const u=me.user.toLowerCase();
+ if(inboxListener){try{inboxListener.off()}catch(e){};inboxListener=null}
+ processedIds=new Set(JSON.parse(localStorage.getItem(PROCESSED_KEY())||'[]'));
+ inboxListener=fdb.ref('inbox/'+u);
+ inboxListener.on('child_added',snap=>{
+  const pkt=snap.val();const key=snap.key;
+  if(!pkt){snap.ref.remove().catch(()=>{});return}
+  if(processedIds.has(key)){snap.ref.remove().catch(()=>{});return}
+  processedIds.add(key);
+  if(processedIds.size>1500){const arr=[...processedIds].slice(-800);processedIds=new Set(arr)}
+  localStorage.setItem(PROCESSED_KEY(),JSON.stringify([...processedIds]));
+  try{
+   const from=String(pkt.from||'').toLowerCase();
+   if(!from){snap.ref.remove().catch(()=>{});return}
+   if(pkt.info){known[from]=pkt.info;const ex=st.chats['u:'+from];if(ex){if(pkt.info.name)ex.title=pkt.info.name;if(pkt.info.avatar)ex.avatar=pkt.info.avatar}}
+   const d=pkt.d;
+   if(d&&d.t==='msg'&&d.m){
+    const ch=chatFor(from,pkt.info||known[from]);
+    if(!ch.msgs.some(x=>x.id===d.m.id)){incoming(ch,d.m)}
+   }
+  }catch(e){console.warn('inbox proc',e)}
+  // удаляем не сразу — даём другим вкладкам того же юзера тоже прочитать
+  setTimeout(()=>snap.ref.remove().catch(()=>{}),1500);
+ });
+}
+
+async function findUserFB(u){
+ return new Promise((res,rej)=>{
+  if(!fdb)return rej('no-fb');
+  fdb.ref('dir/'+u.toLowerCase()).once('value').then(s=>{const v=s.val();if(v){known[u.toLowerCase()]=v;res(v)}else rej('not-found')}).catch(rej);
+ });
+}
+
+async function pushToInbox(to,pkt){
+ if(!fdb)throw new Error('Firebase не инициализирован');
+ return fdb.ref('inbox/'+to.toLowerCase()).push(pkt);
+}
+
+/* ---------- chats ---------- */
+function chatFor(u,info){const id='u:'+u.toLowerCase();let c=st.chats[id];if(!c)c=st.chats[id]={id,type:'dm',user:(info&&info.user)||u,title:(info&&info.name)||u,avatar:(info&&info.avatar)||null,msgs:[],unread:0,ts:Date.now()};else if(info){if(info.name)c.title=info.name;if(info.avatar)c.avatar=info.avatar;if(info.user)c.user=info.user}return c}
+function pushMsg(ch,m){ch.msgs.push(m);if(ch.msgs.length>500)ch.msgs.splice(0,ch.msgs.length-500);ch.ts=m.ts;save();if(cur&&cur.id==ch.id)addMsg(m);renderList()}
+const sys=(ch,t)=>pushMsg(ch,{id:uid(),kind:'sys',text:t,ts:Date.now(),from:''});
+function incoming(ch,m){pushMsg(ch,m);if(cur&&cur.id==ch.id&&!document.hidden)return;ch.unread++;pingNtf();renderList();updTitle()}
+function prev(m,c,np){let t={img:'📷 Фото',gif:'GIF',voice:'🎤 Голосовое',video:'🎬 Видео',file:'📎 '+(m.fname||'Файл'),sticker:'Стикер '+(m.text||'')}[m.kind]||m.text;if(!np&&m.from==me.user)t='Вы: '+t;return t}
+function updTitle(){const n=Object.values(st.chats).reduce((a,c)=>a+c.unread,0);document.title=(n?'('+n+') ':'')+'NEOGRAMM'}
+const tIcon=c=>c.type=='group'?ic('users',15):c.type=='channel'?ic('mega',15):c.type=='bot'?ic('bot',15):'';
+
+function renderList(){
+ const L=$('#list');if(!L||!st)return;
+ const q=($('#q').value||'').trim().replace(/^@/,'').toLowerCase();
+ const a=Object.values(st.chats).filter(c=>!q||(c.title+' '+(c.user||'')).toLowerCase().includes(q)).sort((x,y)=>y.ts-x.ts);
+ L.innerHTML='';
+ a.forEach(c=>{
+  const l=c.msgs[c.msgs.length-1];
+  const on=c.type=='dm'&&!!onlineUsers[c.user.toLowerCase()];
+  const e=E('div','ci'+(cur&&cur.id==c.id?' on':''),
+   `<div class="avw">${av(c)}${on?'<b class="dot"></b>':''}</div>
+    <div class="cm">
+     <div class="r1"><span class="nm">${tIcon(c)}<span>${esc(c.title)}</span></span><span class="tm">${l?fmtL(l.ts):''}</span></div>
+     <div class="r2"><span class="pv">${l?esc(prev(l,c)):'Нет сообщений'}</span>${c.unread?`<span class="bd">${c.unread}</span>`:''}</div>
+    </div>`);
+  setAv(e,c);e.onclick=()=>openChat(c.id);L.append(e);
+ });
+ if(q&&/^\w{3,10}$/.test(q)&&q!==me.user.toLowerCase()){
+  L.append(E('div','gs','Поиск пользователей'));
+  if(searchState.q!==q){
+   searchState={q,state:'searching',info:null};
+   clearTimeout(searchTimer);
+   searchTimer=setTimeout(()=>{
+    const qq=q;
+    findUserFB(qq).then(info=>{if(searchState.q===qq){searchState={q:qq,state:'found',info};renderList()}})
+     .catch(()=>{if(searchState.q===qq){searchState={q:qq,state:'not-found',info:null};renderList()}});
+   },400);
   }
-} catch (e) { console.error('Firebase init error', e); }
-
-const known = {};          // кэш карточек пользователей
-let onlineUsers = {};      // {userLower: {...}} — кто сейчас в сети
-let inboxListener = null;
-let searchState = { q: '', state: 'idle', info: null };
-let searchTimer = null;
-
-function setNetState(ok, msg) {
-  const n = $('#net'); if (!n) return;
-  if (ok) { n.className = 'ok'; }
-  else { n.className = ''; n.textContent = msg || 'Переподключение…'; }
-}
-
-function setupFirebase() {
-  if (!fdb || !me) return;
-  const u = me.user.toLowerCase();
-
-  // 1. Регистрируем карточку пользователя в общем каталоге
-  fdb.ref('dir/' + u).update({
-    user: me.user, name: me.name, avatar: me.avatar || null
-  }).catch(e => console.warn('dir write', e));
-
-  // 2. Presence + индикатор сети
-  const presRef = fdb.ref('online/' + u);
-  presRef.onDisconnect().remove();
-  fdb.ref('.info/connected').on('value', snap => {
-    const ok = snap.val() === true;
-    setNetState(ok);
-    if (ok) presRef.set({ user: me.user, name: me.name, ts: Date.now() });
-  });
-
-  // 3. Глобальный список «в сети»
-  fdb.ref('online').on('value', snap => {
-    onlineUsers = snap.val() || {};
-    renderList();
-    if (cur) updHead();
-  });
-
-  // 4. Входящие
-  listenInbox();
-}
-
-function listenInbox() {
-  if (!fdb || !me) return;
-  const u = me.user.toLowerCase();
-  if (inboxListener) inboxListener.off();
-  inboxListener = fdb.ref('inbox/' + u);
-  inboxListener.on('child_added', snap => {
-    const pkt = snap.val();
-    if (!pkt) { snap.ref.remove().catch(() => {}); return; }
-    try {
-      const from = String(pkt.from || '').toLowerCase();
-      if (!from || from === u) { snap.ref.remove().catch(() => {}); return; }
-      if (pkt.info) {
-        known[from] = pkt.info;
-        const existing = st.chats['u:' + from];
-        if (existing) {
-          if (pkt.info.name) existing.title = pkt.info.name;
-          if (pkt.info.avatar) existing.avatar = pkt.info.avatar;
-        }
-      }
-      const d = pkt.d;
-      if (d && d.t === 'msg' && d.m && d.m.id) {
-        const ch = chatFor(from, pkt.info || known[from]);
-        if (!ch.msgs.some(x => x.id === d.m.id)) incoming(ch, d.m);
-      }
-    } catch (e) { console.warn('inbox proc', e); }
-    snap.ref.remove().catch(() => {});
-  });
-}
-
-function pushBox(to, pkt) {
-  if (!fdb) return;
-  try {
-    fdb.ref('inbox/' + to.toLowerCase()).push(pkt)
-      .catch(e => console.warn('push failed', e));
-  } catch (e) { console.warn(e); }
-}
-
-function findUserFB(u) {
-  return new Promise((res, rej) => {
-    if (!fdb) return rej('no-fb');
-    fdb.ref('dir/' + u.toLowerCase()).once('value')
-      .then(s => {
-        const v = s.val();
-        if (v) { known[u.toLowerCase()] = v; res(v); }
-        else rej('not-found');
-      })
-      .catch(rej);
-  });
-}
-
-function regDir() { if (me) setupFirebase(); }
-
-function tx(u, m) {
-  const pkt = {
-    from: me.user.toLowerCase(),
-    info: { user: me.user, name: me.name, avatar: me.avatar || null },
-    d: { t: 'msg', m }
-  };
-  pushBox(u, pkt);
-  m.st = 'ack'; save();
-}
-
-function chatFor(u, info) {
-  const id = 'u:' + u.toLowerCase();
-  let c = st.chats[id];
-  if (!c) c = st.chats[id] = {
-    id, type: 'dm',
-    user: (info && info.user) || u,
-    title: (info && info.name) || u,
-    avatar: (info && info.avatar) || null,
-    msgs: [], unread: 0, ts: Date.now()
-  };
-  else if (info) {
-    if (info.name) c.title = info.name;
-    if (info.avatar) c.avatar = info.avatar;
+  if(searchState.state==='searching')L.append(E('div','nil','Ищем @'+esc(q)+'…'));
+  else if(searchState.state==='found'&&searchState.info){
+   const f=searchState.info,isOn=!!onlineUsers[f.user.toLowerCase()];
+   const e=E('div','ci',`<div class="avw">${av(f)}</div><div class="cm"><div class="r1"><span class="nm">${esc(f.name)}</span></div><div class="r2"><span class="pv">@${esc(f.user)}${isOn?' · в сети':''}</span></div></div>`);
+   setAv(e,f);e.onclick=()=>{$('#q').value='';searchState={q:'',state:'idle',info:null};openChat(chatFor(f.user,f).id)};L.append(e);
+  }else if(searchState.state==='not-found'){
+   const e=E('div','ci',`<div class="cm"><div class="nm">Не найден</div><div class="pv">Нажмите, чтобы открыть @${esc(q)} — сообщения отправятся, когда пользователь зарегистрируется</div></div>`);
+   e.onclick=()=>{$('#q').value='';searchState={q:'',state:'idle',info:null};openChat(chatFor(q,{user:q,name:q}).id)};L.append(e);
   }
-  return c;
+ }
+ if(!a.length&&!q)L.append(E('div','nil','Здесь пока пусто.<br>Найдите друга по @юзернейму<br>или создайте чат кнопкой ✎'));
 }
 
-function pushMsg(ch, m) {
-  ch.msgs.push(m);
-  if (ch.msgs.length > 500) ch.msgs.splice(0, ch.msgs.length - 500);
-  ch.ts = m.ts; save();
-  if (cur && cur.id == ch.id) addMsg(m);
-  renderList();
+function openChat(id){const c=st.chats[id];if(!c)return;cur=c;c.unread=0;rep=null;$('#rb').hidden=true;$('#empty').hidden=true;const ch=$('#chat');ch.hidden=false;ch.classList.remove('cs');void ch.offsetWidth;ch.classList.add('cs');$('#app').classList.add('co');$('#panel').hidden=true;updHead();renderMsgs();renderList();updTitle();if(innerWidth>760)$('#tx').focus()}
+function closeChat(){cur=null;$('#app').classList.remove('co');$('#chat').hidden=true;$('#empty').hidden=false;renderList()}
+function updHead(){const c=cur;if(!c)return;$('#hav').innerHTML=av(c,42);setAv($('#hav'),c);$('#ht').textContent=c.title;const on=c.type=='dm'&&!!onlineUsers[c.user.toLowerCase()];const e=$('#hs');e.textContent=on?'в сети':'@'+c.user;e.classList.toggle('on',on);$('#hc').hidden=$('#hv').hidden=true;$('#hm').innerHTML=ic('user')}
+
+const wave=id=>Array.from({length:24},(_,i)=>`<i style="height:${8+(i*7)%16}px"></i>`).join('');
+let lastDay='',ca=null;
+function renderMsgs(){const M=$('#msgs');M.innerHTML='';lastDay='';cur.msgs.slice(-200).forEach(m=>addMsg(m,1));stick=true;M.scrollTop=M.scrollHeight}
+function addMsg(m,bulk){const M=$('#msgs'),near=stick||M.scrollHeight-M.scrollTop-M.clientHeight<140;const dk=dayK(m.ts);if(dk!=lastDay){lastDay=dk;M.append(E('div','sys','<span>'+dayL(m.ts)+'</span>'))}M.append(msgEl(m));if(!bulk&&(near||m.from==me.user))M.scrollTop=M.scrollHeight}
+const tick=m=>m.st==='ack'?'✓✓':m.st==='sent'?'✓':m.st==='error'?'⚠':'○';
+function updTick(m){const e=$(`.m[data-id="${m.id}"] .tk`);if(e)e.textContent=tick(m)}
+function msgEl(m){
+ if(m.kind=='sys')return E('div','sys','<span>'+esc(m.text)+'</span>');
+ const mine=m.from==me.user,w=E('div','m '+(mine?'out':'in')+(m.kind=='sticker'?' stk':''));w.dataset.id=m.id;let h='';
+ if(m.reply)h+=`<div class="rq"><b>${esc(m.reply.name)}</b>${esc(m.reply.text)}</div>`;
+ if(m.kind=='img'||m.kind=='gif')h+='<img class="im" alt="">';
+ else if(m.kind=='sticker')h+=`<div class="se">${esc(m.text)}</div>`;
+ else if(m.kind=='video')h+='<video class="im" controls preload="metadata"></video>';
+ else if(m.kind=='voice')h+=`<div class="vo"><button class="pp">${ic('play',18)}</button><div class="wv">${wave(m.id)}</div><span class="du">${fmtD(m.dur)}</span></div>`;
+ else if(m.kind=='file')h+=`<a class="fl"><span class="fi">${ic('file',22)}</span><span><b>${esc(m.fname||'файл')}</b><small>${fmtS(m.size)}</small></span></a>`;
+ if(m.text&&m.kind!='sticker')h+=`<div class="tx">${lnk(m.text)}</div>`;
+ h+=`<span class="mt">${fmtT(m.ts)}${mine?' <span class="tk">'+tick(m)+'</span>':''}</span>`;
+ w.innerHTML='<div class="b">'+h+'</div>';
+ const im=w.querySelector('img.im'),vd=w.querySelector('video'),fl=w.querySelector('a.fl');
+ if(im){im.src=m.data;im.onclick=()=>{const l=E('div','lb','<img>');l.firstChild.src=m.data;l.onclick=()=>l.remove();document.body.append(l)}}
+ if(vd)vd.src=m.data;
+ if(fl){fl.href=m.data;fl.download=m.fname||'file'}
+ return w;
 }
 
-const sys = (ch, t) => pushMsg(ch, { id: uid(), kind: 'sys', text: t, ts: Date.now(), from: '' });
+$('#rbx').onclick=()=>{rep=null;$('#rb').hidden=true};
 
-function incoming(ch, m) {
-  pushMsg(ch, m);
-  if (cur && cur.id == ch.id && !document.hidden) return;
-  ch.unread++; pingNtf(); renderList(); updTitle();
+/* ---------- send через Firebase ---------- */
+function sendMsg(p){
+ const ch=cur;if(!ch)return;
+ const m=Object.assign({id:uid(),from:me.user,name:me.name,ts:Date.now(),kind:'text',text:''},p);
+ if(ch.type=='dm')m.st='pend';
+ pushMsg(ch,m);
+ if(ch.type=='dm')tx(ch.user.toLowerCase(),m);
+ else if(ch.type=='bot')setTimeout(()=>incoming(ch,{id:uid(),from:ch.user,name:ch.title,kind:'text',text:'Бот: '+m.text,ts:Date.now()}),300);
+}
+async function tx(u,m){
+ if(!fdb){m.st='error';save();updTick(m);toast('Firebase не подключён');return}
+ try{
+  await pushToInbox(u,{from:me.user.toLowerCase(),info:{user:me.user,name:me.name,avatar:me.avatar||null},d:{t:'msg',m:Object.assign({},m,{st:undefined})}});
+  m.st='ack';save();updTick(m);
+ }catch(e){
+  m.st='error';save();updTick(m);
+  lastFbErr=e.message||String(e);
+  toast('Не отправлено: '+lastFbErr);
+  setDiag(0,'push: '+lastFbErr);
+ }
 }
 
-function prev(m, c, np) {
-  let t = { img: '📷 Фото', gif: 'GIF', voice: '🎤 Голосовое', video: '🎬 Видео', file: '📎 ' + (m.fname || 'Файл'), sticker: 'Стикер ' + (m.text || '') }[m.kind] || m.text;
-  if (!np && m.from == me.user) t = 'Вы: ' + t;
-  return t;
+const updSend=()=>$('#sendb').innerHTML=ic($('#tx').value.trim()?'send':'mic');
+const grow=()=>{const t=$('#tx');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,140)+'px'};
+function doSend(){const t=$('#tx').value.trim();if(t){sendMsg({kind:'text',text:t});$('#tx').value='';grow();updSend()}else recStart()}
+$('#sendb').onclick=doSend;
+$('#tx').oninput=()=>{updSend();grow()};
+$('#tx').onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey&&innerWidth>760){e.preventDefault();doSend()}};
+$('#attach').onclick=()=>$('#fi').click();
+$('#fi').onchange=async e=>{const f=e.target.files[0];if(!f)return;const d=f.type.startsWith('image/')?await shrink(f,1400,.8):await rd(f);sendMsg({kind:f.type.startsWith('image/')?'img':'file',data:d,fname:f.name,size:f.size});e.target.value=''};
+/* voice */
+let R=null;
+async function recStart(){if(R||!window.MediaRecorder)return toast('Запись не поддерживается');let s;try{s=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){return toast('Нет доступа к микрофону')}
+ const mr=new MediaRecorder(s),ch=[];const r=R={mr,t0:Date.now(),cancel:0};mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
+ mr.onstop=async()=>{s.getTracks().forEach(t=>t.stop());clearInterval(r.iv);$('#recb').hidden=true;$('#norm').hidden=false;R=null;if(!r.cancel&&Date.now()-r.t0>600){const d=await rd(new Blob(ch,{type:mr.mimeType}));sendMsg({kind:'voice',data:d,dur:(Date.now()-r.t0)/1000})}};
+ mr.start();$('#norm').hidden=true;$('#recb').hidden=false;$('#rtm').textContent='0:00';r.iv=setInterval(()=>$('#rtm').textContent=fmtD((Date.now()-r.t0)/1000),250)}
+$('#rsend').onclick=()=>R&&R.mr.stop();$('#rcan').onclick=()=>{if(R){R.cancel=1;R.mr.stop()}};
+/* emoji */
+const EM='😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😋😛😜🤪😝🤑🤗🤭🤫🤔🤐🤨😐😑😶😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🥵🥶🥴😵🤯🤠🥳😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀💩🤡👹👻👽🤖🔥✨⭐🌟💫💥💯💢💦💨🎉🎊';
+let ptab='e';function panel(tab){ptab=tab;const P=$('#pbody');P.innerHTML='';$$('#ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.t==tab));const g=E('div',tab=='e'?'eg':'sg');seg(tab=='e'?EM:'🔥😂😍🥳😎🤔😭🙏👍❤️💀🎉').forEach(x=>{const b=E('button',tab=='e'?'eb':'sb',x);b.onclick=()=>{if(tab=='e'){$('#tx').value+=x;updSend()}else sendMsg({kind:'sticker',text:x})};g.append(b)});P.append(g)}
+$('#emo').onclick=()=>{const p=$('#panel');p.hidden=!p.hidden;if(!p.hidden)panel(ptab)};
+$$('#ptabs button').forEach(b=>b.onclick=()=>panel(b.dataset.t));
+
+/* ---------- settings ---------- */
+function openSettings(){
+ const tg=(k,t)=>`<label class="tg"><span>${t}</span><input type="checkbox" data-c="${k}" ${cfg[k]?'checked':''}><u></u></label>`,rg=(k,t,a,b)=>`<label class="rg"><span>${t}</span><input type="range" data-c="${k}" min="${a}" max="${b}" value="${cfg[k]}"></label>`;
+ const m=modal('Настройки',
+  `<h4>Тема</h4><div class="sw">${[['dark','Тёмная','#17212b'],['light','Светлая','#fff'],['midnight','Полночь','#05060a'],['aurora','Аврора','#18294a'],['sakura','Сакура','#ffd1e1']].map(([k,n,c])=>`<button class="th${cfg.theme==k?' on':''}" data-th="${k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div>
+   <h4>Акцент</h4><div class="sw">${['#7c5cff','#2f9bff','#22c55e','#ff4fa3','#ff8a3d','#14b8a6'].map(c=>`<button class="ac${cfg.acc==c?' on':''}" data-ac="${c}" style="background:${c}"></button>`).join('')}</div>
+   <h4>Эффекты</h4>${tg('glass','Жидкое стекло')}${rg('blur','Размытие стекла',4,60)}
+   <h4>Диагностика</h4>
+   <div style="font-size:12px;color:var(--s)">Firebase: <b id="fbst">${fdb?(fbConnected?'✅ подключён':'⏳ подключение…'):'❌ SDK не загружен'}</b><br>Правила: <b>${lastFbErr?'❌ '+esc(lastFbErr):'✅ ok'}</b><br><a href="${FB_URL}" target="_blank" style="color:var(--acc)">${FB_URL}</a></div>
+   <button class="f" id="dbtest" style="width:auto;margin-top:4px">Проверить Firebase</button>
+   <button class="btn" id="lo" style="background:#e5484d;margin-top:10px">Сменить / Выйти из аккаунта</button>`);
+ m.addEventListener('input',e=>{const k=e.target.dataset.c;if(k){cfg[k]=e.target.type=='checkbox'?+e.target.checked:+e.target.value;applyCfg();saveCfg()}});
+ m.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{cfg.theme=b.dataset.th;applyCfg();saveCfg()});
+ m.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{cfg.acc=b.dataset.ac;applyCfg();saveCfg()});
+ m.querySelector('#dbtest').onclick=async()=>{
+  if(!fdb)return toast('Firebase не инициализирован');
+  const id='_test_'+uid();
+  try{
+   await fdb.ref('_test/'+id).set({ts:Date.now(),by:me.user});
+   await fdb.ref('_test/'+id).remove();
+   toast('✅ Firebase работает');lastFbErr='';
+  }catch(e){toast('❌ '+e.message);lastFbErr=e.message}
+ };
+ m.querySelector('#lo').onclick=()=>{localStorage.removeItem('ng_sess');location.reload()};
 }
 
-function updTitle() {
-  const n = Object.values(st.chats).reduce((a, c) => a + c.unread, 0);
-  document.title = (n ? '(' + n + ') ' : '') + 'NEOGRAMM';
-}
-
-const tIcon = c => c.type == 'group' ? ic('users', 15) : c.type == 'channel' ? ic('mega', 15) : c.type == 'bot' ? ic('bot', 15) : '';
-
-function renderList() {
-  const L = $('#list'); if (!L || !st) return;
-  const q = ($('#q').value || '').trim().replace(/^@/, '').toLowerCase();
-  const a = Object.values(st.chats)
-    .filter(c => !q || (c.title + ' ' + (c.user || '')).toLowerCase().includes(q))
-    .sort((x, y) => y.ts - x.ts);
-  L.innerHTML = '';
-  a.forEach(c => {
-    const l = c.msgs[c.msgs.length - 1];
-    const on = c.type == 'dm' && !!onlineUsers[c.user.toLowerCase()];
-    const e = E('div', 'ci' + (cur && cur.id == c.id ? ' on' : ''),
-      `<div class="avw">${av(c)}${on ? '<b class="dot"></b>' : ''}</div>
-       <div class="cm">
-         <div class="r1">
-           <span class="nm">${tIcon(c)}<span>${esc(c.title)}</span></span>
-           <span class="tm">${l ? fmtL(l.ts) : ''}</span>
-         </div>
-         <div class="r2">
-           <span class="pv">${l ? esc(prev(l, c)) : 'Нет сообщений'}</span>
-           ${c.unread ? `<span class="bd">${c.unread}</span>` : ''}
-         </div>
-       </div>`);
-    setAv(e, c);
-    e.onclick = () => openChat(c.id);
-    L.append(e);
-  });
-
-  // Поиск пользователей через Firebase
-  if (q && /^\w{3,10}$/.test(q) && q !== me.user.toLowerCase()) {
-    L.append(E('div', 'gs', 'Поиск пользователей'));
-    if (searchState.q !== q) {
-      searchState = { q, state: 'searching', info: null };
-      clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => {
-        const qq = q;
-        findUserFB(qq).then(info => {
-          if (searchState.q === qq) {
-            searchState = { q: qq, state: 'found', info };
-            renderList();
-          }
-        }).catch(() => {
-          if (searchState.q === qq) {
-            searchState = { q: qq, state: 'not-found', info: null };
-            renderList();
-          }
-        });
-      }, 400);
-    }
-    if (searchState.state === 'searching') {
-      L.append(E('div', 'nil', 'Ищем @' + esc(q) + '…'));
-    } else if (searchState.state === 'found' && searchState.info) {
-      const f = searchState.info;
-      const isOn = !!onlineUsers[f.user.toLowerCase()];
-      const e = E('div', 'ci',
-        `<div class="avw">${av(f)}</div>
-         <div class="cm">
-           <div class="r1"><span class="nm">${esc(f.name)}</span></div>
-           <div class="r2"><span class="pv">@${esc(f.user)}${isOn ? ' · в сети' : ''}</span></div>
-         </div>`);
-      setAv(e, f);
-      e.onclick = () => {
-        $('#q').value = '';
-        searchState = { q: '', state: 'idle', info: null };
-        openChat(chatFor(f.user, f).id);
-      };
-      L.append(e);
-    } else if (searchState.state === 'not-found') {
-      const e = E('div', 'ci',
-        `<div class="cm">
-           <div class="nm">Не найден</div>
-           <div class="pv">Нажмите, чтобы открыть @${esc(q)} — сообщения отправятся, когда пользователь зарегистрируется</div>
-         </div>`);
-      e.onclick = () => {
-        $('#q').value = '';
-        searchState = { q: '', state: 'idle', info: null };
-        openChat(chatFor(q, { user: q, name: q }).id);
-      };
-      L.append(e);
-    }
-  }
-
-  if (!a.length && !q) L.append(E('div', 'nil', 'Здесь пока пусто.<br>Найдите друга по @юзернейму<br>или создайте чат кнопкой ✎'));
-}
-
-function openChat(id) {
-  const c = st.chats[id]; if (!c) return;
-  cur = c; c.unread = 0; rep = null;
-  $('#rb').hidden = true; $('#empty').hidden = true;
-  const ch = $('#chat'); ch.hidden = false;
-  $('#app').classList.add('co'); $('#panel').hidden = true;
-  updHead(); renderMsgs(); renderList(); updTitle();
-  if (innerWidth > 760) $('#tx').focus();
-}
-
-function closeChat() {
-  cur = null;
-  $('#app').classList.remove('co');
-  $('#chat').hidden = true;
-  $('#empty').hidden = false;
-  renderList();
-}
-
-function updHead() {
-  const c = cur; if (!c) return;
-  $('#hav').innerHTML = av(c, 42); setAv($('#hav'), c);
-  $('#ht').textContent = c.title;
-  const on = c.type == 'dm' && !!onlineUsers[c.user.toLowerCase()];
-  const e = $('#hs');
-  e.textContent = on ? 'в сети' : '@' + c.user;
-  e.classList.toggle('on', on);
-  $('#hc').hidden = $('#hv').hidden = true;
-  $('#hm').innerHTML = ic('user');
-}
-
-const wave = id => Array.from({ length: 24 }, (_, i) => `<i style="height:${8 + (i * 7) % 16}px"></i>`).join('');
-let lastDay = '', ca = null;
-function renderMsgs() { const M = $('#msgs'); M.innerHTML = ''; lastDay = ''; cur.msgs.slice(-200).forEach(m => addMsg(m, 1)); stick = true; M.scrollTop = M.scrollHeight; }
-function addMsg(m, bulk) { const M = $('#msgs'), dk = dayK(m.ts); if (dk != lastDay) { lastDay = dk; M.append(E('div', 'sys', '<span>' + dayL(m.ts) + '</span>')); } M.append(msgEl(m)); if (!bulk) M.scrollTop = M.scrollHeight; }
-function msgEl(m) {
-  if (m.kind == 'sys') return E('div', 'sys', '<span>' + esc(m.text) + '</span>');
-  const mine = m.from == me.user, w = E('div', 'm ' + (mine ? 'out' : 'in') + (m.kind == 'sticker' ? ' stk' : '')); w.dataset.id = m.id; let h = '';
-  if (m.reply) h += `<div class="rq"><b>${esc(m.reply.name)}</b>${esc(m.reply.text)}</div>`;
-  if (m.kind == 'img' || m.kind == 'gif') h += '<img class="im" src="' + esc(m.data) + '">';
-  else if (m.kind == 'sticker') h += `<div class="se">${esc(m.text)}</div>`;
-  else if (m.kind == 'voice') h += `<div class="vo"><button class="pp">${ic('play', 18)}</button><div class="wv">${wave(m.id)}</div><span class="du">${fmtD(m.dur)}</span></div>`;
-  else if (m.kind == 'file') h += `<a class="fl" href="${esc(m.data)}" download="${esc(m.fname || 'file')}"><span class="fi">${ic('file', 22)}</span><span><b>${esc(m.fname || 'файл')}</b><small>${fmtS(m.size)}</small></span></a>`;
-  if (m.text && m.kind != 'sticker') h += `<div class="tx">${lnk(m.text)}</div>`;
-  h += `<span class="mt">${fmtT(m.ts)}${mine ? ' ✓✓' : ''}</span>`; w.innerHTML = '<div class="b">' + h + '</div>';
-  const im = w.querySelector('img.im'); if (im) im.onclick = () => { const l = E('div', 'lb', '<img>'); l.firstChild.src = m.data; l.onclick = () => l.remove(); document.body.append(l); };
-  const p = w.querySelector('.pp'); if (p) { const au = new Audio(m.data); p.onclick = () => { if (ca && ca !== au) ca.pause(); ca = au; au.paused ? au.play() : au.pause(); }; au.onplay = () => p.innerHTML = ic('pause', 18); au.onpause = au.onended = () => p.innerHTML = ic('play', 18); }
-  return w;
-}
-
-$('#rbx').onclick = () => { rep = null; $('#rb').hidden = true; };
-function sendMsg(p) {
-  const ch = cur; if (!ch) return;
-  const m = Object.assign({ id: uid(), from: me.user, name: me.name, ts: Date.now(), kind: 'text', text: '' }, p);
-  pushMsg(ch, m);
-  if (ch.type == 'dm') tx(ch.user.toLowerCase(), m);
-  else if (ch.type == 'bot') setTimeout(() => incoming(ch, { id: uid(), from: ch.user, name: ch.title, kind: 'text', text: 'Бот: ' + m.text, ts: Date.now() }), 300);
-}
-const updSend = () => $('#sendb').innerHTML = ic($('#tx').value.trim() ? 'send' : 'mic');
-const grow = () => { const t = $('#tx'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; };
-function doSend() { const t = $('#tx').value.trim(); if (t) { sendMsg({ kind: 'text', text: t }); $('#tx').value = ''; grow(); updSend(); } else recStart(); }
-$('#sendb').onclick = doSend; $('#tx').oninput = () => { updSend(); grow(); }; $('#tx').onkeydown = e => { if (e.key == 'Enter' && !e.shiftKey) { e.preventDefault(); doSend(); } };
-$('#attach').onclick = () => $('#fi').click(); $('#fi').onchange = async e => { const f = e.target.files[0]; if (!f) return; const d = f.type.startsWith('image/') ? await shrink(f, 1600, .85) : await rd(f); sendMsg({ kind: f.type.startsWith('image/') ? 'img' : 'file', data: d, fname: f.name, size: f.size }); e.target.value = ''; };
-let R = null; async function recStart() { if (R) return; try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }), mr = new MediaRecorder(s), ch = []; R = { mr, t0: Date.now(), cancel: 0 }; mr.ondataavailable = e => e.data.size && ch.push(e.data); mr.onstop = async () => { s.getTracks().forEach(t => t.stop()); clearInterval(R.iv); $('#recb').hidden = true; $('#norm').hidden = false; const c = R.cancel, dur = (Date.now() - R.t0) / 1000; R = null; if (!c && dur > 0.5) sendMsg({ kind: 'voice', data: await rd(new Blob(ch, { type: mr.mimeType })), dur }); }; mr.start(); $('#norm').hidden = true; $('#recb').hidden = false; $('#rtm').textContent = '0:00'; R.iv = setInterval(() => $('#rtm').textContent = fmtD((Date.now() - R.t0) / 1000), 250); } catch { toast('Нет доступа к микрофону'); } }
-$('#rsend').onclick = () => R && R.mr.stop(); $('#rcan').onclick = () => { if (R) { R.cancel = 1; R.mr.stop(); } };
-const EM = '😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😋😛😜🤪😝🤑🤗🤭🤫🤔🤐🤨😐😑😶😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🥵🥶🥴😵🤯🤠🥳😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀💩🤡👹👻👽🤖🔥✨⭐🌟💫💥💯💢💦💨🎉🎊';
-let ptab = 'e'; function panel(tab) { ptab = tab; const P = $('#pbody'); P.innerHTML = ''; $$('#ptabs button').forEach(b => b.classList.toggle('on', b.dataset.t == tab)); const g = E('div', tab == 'e' ? 'eg' : 'sg'); seg(tab == 'e' ? EM : '🔥😂😍🥳😎🤔😭🙏👍❤️💀🎉').forEach(x => { const b = E('button', tab == 'e' ? 'eb' : 'sb', x); b.onclick = () => { if (tab == 'e') { $('#tx').value += x; updSend(); } else sendMsg({ kind: 'sticker', text: x }); }; g.append(b); }); P.append(g); }
-$('#emo').onclick = () => { const p = $('#panel'); p.hidden = !p.hidden; if (!p.hidden) panel(ptab); }; $$('#ptabs button').forEach(b => b.onclick = () => panel(b.dataset.t));
-function openSettings() {
-  const tg = (k, t) => `<label class="tg"><span>${t}</span><input type="checkbox" data-c="${k}" ${cfg[k] ? 'checked' : ''}><u></u></label>`, rg = (k, t, a, b) => `<label class="rg"><span>${t}</span><input type="range" data-c="${k}" min="${a}" max="${b}" value="${cfg[k]}"></label>`;
-  const m = modal('Настройки', `<h4>Тема</h4><div class="sw">${[['dark', 'Тёмная', '#17212b'], ['light', 'Светлая', '#fff'], ['midnight', 'Полночь', '#05060a'], ['aurora', 'Аврора', '#18294a'], ['sakura', 'Сакура', '#ffd1e1']].map(([k, n, c]) => `<button class="th${cfg.theme == k ? ' on' : ''}" data-th="${k}"><i style="background:${c}"></i>${n}</button>`).join('')}</div><h4>Акцент</h4><div class="sw">${['#7c5cff', '#2f9bff', '#22c55e', '#ff4fa3', '#ff8a3d', '#14b8a6'].map(c => `<button class="ac${cfg.acc == c ? ' on' : ''}" data-ac="${c}" style="background:${c}"></button>`).join('')}</div><h4>Эффекты</h4>${tg('glass', 'Жидкое стекло')}${rg('blur', 'Размытие стекла', 4, 60)}<button class="btn" id="lo" style="background:#e5484d;margin-top:10px">Сменить / Выйти из аккаунта</button>`);
-  m.addEventListener('input', e => { const k = e.target.dataset.c; if (k) { cfg[k] = e.target.type == 'checkbox' ? +e.target.checked : +e.target.value; applyCfg(); saveCfg(); } });
-  m.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { cfg.theme = b.dataset.th; applyCfg(); saveCfg(); });
-  m.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { cfg.acc = b.dataset.ac; applyCfg(); saveCfg(); });
-  m.querySelector('#lo').onclick = () => { localStorage.removeItem('ng_sess'); location.reload(); };
-}
+$('#menuBtn').on
 $('#menuBtn').onclick = e => { const r = e.currentTarget.getBoundingClientRect(); popMenu([['user', 'Настройки', openSettings], ['out', 'Сменить аккаунт', () => { localStorage.removeItem('ng_sess'); location.reload(); }]], r.left, r.bottom + 4); };
 $('#fab').onclick = () => { const u = prompt('Введи @юзернейм друга для диалога:'); if (u && u.trim()) { const cl = u.trim().replace(/^@/, ''); openChat(chatFor(cl, { user: cl, name: cl }).id); } };
 $('#q').oninput = renderList;
 $('#back').onclick = closeChat;
 $('#hinfo').onclick = $('#hm').onclick = openSettings;
+
 const A = { m: 'login', av: null };
 $$('.tabs button').forEach(b => b.onclick = () => { A.m = b.dataset.t; $('#auth').dataset.m = A.m; $$('.tabs button').forEach(x => x.classList.toggle('on', x == b)); $('#aGo').textContent = A.m == 'reg' ? 'Создать аккаунт' : 'Войти'; $('#aErr').textContent = ''; });
 pickImg($('#aav'), d => A.av = d);
 $('#aUser').oninput = e => e.target.value = e.target.value.replace(/^@/, '').replace(/[^A-Za-z0-9_]/g, '');
-$('#aGo').onclick = async () => { const reg = A.m == 'reg', u = $('#aUser').value.trim(), p = $('#aPass').value, n = $('#aName').value.trim(); if (!/^[A-Za-z0-9_]{3,10}$/.test(u)) return $('#aErr').textContent = 'Юзернейм: 3–10 символов (латиница, _)'; if (p.length < 4) return $('#aErr').textContent = 'Пароль минимум 4 символа'; const k = u.toLowerCase(); if (reg) { if (!n) return $('#aErr').textContent = 'Введите ник'; if (accs[k]) return $('#aErr').textContent = 'Юзернейм занят'; const salt = uid(); me = { user: u, name: n, avatar: A.av || null, salt, hash: await H(salt + p) }; accs[k] = me; await DB.set('acc', accs); } else { const a = accs[k]; if (!a || a.hash != await H(a.salt + p)) return $('#aErr').textContent = 'Неверный логин или пароль'; me = a; } localStorage.setItem('ng_sess', k); await enter(); };
+
+$('#aGo').onclick = async () => {
+  const reg = A.m == 'reg', u = $('#aUser').value.trim(), p = $('#aPass').value, n = $('#aName').value.trim();
+  if (!/^[A-Za-z0-9_]{3,10}$/.test(u)) return $('#aErr').textContent = 'Юзернейм: 3–10 символов (латиница, _)';
+  if (p.length < 4) return $('#aErr').textContent = 'Пароль минимум 4 символа';
+  const k = u.toLowerCase();
+  
+  if (reg) {
+    if (!n) return $('#aErr').textContent = 'Введите ник';
+    if (accs[k]) return $('#aErr').textContent = 'Юзернейм занят';
+    const salt = uid();
+    me = { user: u, name: n, avatar: A.av || null, salt, hash: await H(salt + p) };
+    accs[k] = me;
+    await DB.set('acc', accs);
+  } else {
+    const a = accs[k];
+    if (!a || a.hash != await H(a.salt + p)) return $('#aErr').textContent = 'Неверный логин или пароль';
+    me = a;
+  }
+  localStorage.setItem('ng_sess', k);
+  await enter();
+};
+
 async function enter() {
   $('#auth').hidden = true;
   st = (await DB.get('st:' + me.user.toLowerCase())) || { chats: {} };
   st.chats = st.chats || {};
   $('#app').hidden = false;
   $('#net').className = 'ok';
-  regDir();
+  
+  // Инициализация Firebase
+  const fbOk = await initFirebase();
+  if (fbOk) setupFirebase();
+  
   renderList();
   updTitle();
 }
