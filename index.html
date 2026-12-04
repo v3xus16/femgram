@@ -36,7 +36,7 @@
   }
   #status {
     font-size: 13px;
-    color: #94a3b8;
+    color: #fbbf24;
     background: rgba(255, 255, 255, 0.07);
     padding: 4px 10px;
     border-radius: 12px;
@@ -175,94 +175,122 @@
   <div class="login-card">
     <h2>💧 FemGram</h2>
     <input id="nameInput" placeholder="Как тебя зовут?" maxlength="20">
-    <button onclick="login()">Войти в чат</button>
+    <button id="loginBtn">Войти в чат</button>
   </div>
 </div>
 
 <header>
   <h1>💧 FemGram</h1>
-  <span id="status">подключение…</span>
+  <span id="status">ожидание ключей…</span>
 </header>
 
 <div id="messages"></div>
 
 <div id="input-bar">
   <input id="input" placeholder="Сообщение..." disabled>
-  <button onclick="send()" disabled id="sendBtn">➤</button>
+  <button id="sendBtn" disabled>➤</button>
 </div>
 
-<script type="module">
-import { initializeApp } from "https://gstatic.com";
-import { getDatabase, ref, push, onChildAdded, serverTimestamp, query, limitToLast }
-  from "https://gstatic.com";
+<!-- Независимый скрипт интерфейса: работает всегда -->
+<script>
+  let myName = "";
+  const messagesEl = document.getElementById("messages");
+  const inputEl = document.getElementById("input");
+  const sendBtn = document.getElementById("sendBtn");
+  const statusEl = document.getElementById("status");
+  const nameInput = document.getElementById("nameInput");
 
-// 🔴 ВСТАВЬ СВОЙ КОНФИГ СЮДА:
-const firebaseConfig = {
-  apiKey: "ТВОЙ_API_KEY",
-  authDomain: "https://firebaseapp.com",
-  databaseURL: "https://firebaseio.com",
-  projectId: "ТВОЙ",
-  storageBucket: "https://appspot.com",
-  messagingSenderId: "123456789",
-  appId: "1:123:web:abc"
-};
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
 
-const app = initializeApp(firebaseConfig);
-const db = getDatabase(app);
-const chatRef = ref(db, "femgram");
-
-let myName = "";
-const messagesEl = document.getElementById("messages");
-const inputEl = document.getElementById("input");
-const sendBtn = document.getElementById("sendBtn");
-const statusEl = document.getElementById("status");
-
-window.login = () => {
-  const name = document.getElementById("nameInput").value.trim();
-  if (!name) return alert("Введи имя");
-  myName = name;
-  document.getElementById("login").style.display = "none";
-  inputEl.disabled = false;
-  sendBtn.disabled = false;
-  inputEl.focus();
-  startListening();
-};
-
-window.send = async () => {
-  const text = inputEl.value.trim();
-  if (!text) return;
-  inputEl.value = "";
-  await push(chatRef, {
-    name: myName,
-    text,
-    ts: serverTimestamp()
-  });
-};
-
-inputEl?.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
-
-function startListening() {
-  statusEl.textContent = "онлайн";
-  statusEl.style.color = "#4ade80";
-  const q = query(chatRef, limitToLast(200));
-  onChildAdded(q, snap => {
-    const m = snap.val();
-    const me = m.name === myName;
+  window.renderMsg = (name, text, ts) => {
+    const me = name === myName;
     const div = document.createElement("div");
     div.className = "msg" + (me ? " me" : "");
+    const timeStr = ts ? new Date(ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}) : new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
     div.innerHTML = `
-      ${me ? "" : `<div class="name">${escapeHtml(m.name)}</div>`}
-      <div>${escapeHtml(m.text)}</div>
-      <div class="time">${m.ts ? new Date(m.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : "…"}</div>
+      ${me ? "" : `<div class="name">${escapeHtml(name)}</div>`}
+      <div>${escapeHtml(text)}</div>
+      <div class="time">${timeStr}</div>
     `;
     messagesEl.appendChild(div);
     messagesEl.scrollTop = messagesEl.scrollHeight;
-  });
-}
+  };
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
+  function doLogin() {
+    const name = nameInput.value.trim();
+    if (!name) return alert("Введи имя");
+    myName = name;
+    document.getElementById("login").style.display = "none";
+    inputEl.disabled = false;
+    sendBtn.disabled = false;
+    inputEl.focus();
+    if (window.initFirebaseChat) window.initFirebaseChat();
+  }
+
+  document.getElementById("loginBtn").onclick = doLogin;
+  nameInput.addEventListener("keydown", e => { if (e.key === "Enter") doLogin(); });
+
+  function doSend() {
+    const text = inputEl.value.trim();
+    if (!text) return;
+    inputEl.value = "";
+    if (window.pushToFirebase) {
+      window.pushToFirebase(myName, text);
+    } else {
+      // Если ключи еще не вставлены, сообщение покажется локально
+      window.renderMsg(myName, text, Date.now());
+    }
+  }
+
+  sendBtn.onclick = doSend;
+  inputEl.addEventListener("keydown", e => { if (e.key === "Enter") doSend(); });
+</script>
+
+<!-- Модуль базы данных (защищен от падения) -->
+<script type="module">
+  import { initializeApp } from "https://gstatic.com";
+  import { getDatabase, ref, push, onChildAdded, serverTimestamp, query, limitToLast }
+    from "https://gstatic.com";
+
+  // 🔴 ВСТАВЬ СВОЙ КОНФИГ СЮДА:
+  const firebaseConfig = {
+    apiKey: "ТВОЙ_API_KEY",
+    authDomain: "https://firebaseapp.com",
+    databaseURL: "https://firebaseio.com",
+    projectId: "ТВОЙ",
+    storageBucket: "https://appspot.com",
+    messagingSenderId: "123456789",
+    appId: "1:123:web:abc"
+  };
+
+  try {
+    if (firebaseConfig.apiKey === "ТВОЙ_API_KEY") {
+      statusEl.textContent = "нет ключей базы";
+    } else {
+      const app = initializeApp(firebaseConfig);
+      const db = getDatabase(app);
+      const chatRef = ref(db, "femgram");
+
+      window.pushToFirebase = async (name, text) => {
+        await push(chatRef, { name, text, ts: serverTimestamp() });
+      };
+
+      window.initFirebaseChat = () => {
+        statusEl.textContent = "онлайн";
+        statusEl.style.color = "#4ade80";
+        const q = query(chatRef, limitToLast(200));
+        onChildAdded(q, snap => {
+          const m = snap.val();
+          if (m) window.renderMsg(m.name, m.text, m.ts);
+        });
+      };
+    }
+  } catch (err) {
+    statusEl.textContent = "ошибка конфига";
+    statusEl.style.color = "#f87171";
+  }
 </script>
 </body>
 </html>
