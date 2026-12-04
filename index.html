@@ -31,6 +31,57 @@
       100% { transform: translate(40px, -50px) scale(1.15); }
     }
 
+    /* Экран входа в стиле жидкого стекла */
+    #login {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(11, 15, 25, 0.65);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+    }
+    .login-box {
+      width: 90%;
+      max-width: 340px;
+      padding: 32px 24px;
+      border-radius: 28px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.05));
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.5);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      text-align: center;
+    }
+    .login-box h2 { font-size: 22px; }
+    .login-box input {
+      width: 100%;
+      padding: 12px 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 16px;
+      text-align: center;
+      outline: none;
+    }
+    .login-box button {
+      width: 100%;
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      background: linear-gradient(135deg, rgba(0, 210, 255, 0.45), rgba(122, 0, 255, 0.45));
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Основное окно чата */
     .glass-chat {
       position: relative;
       z-index: 10;
@@ -47,7 +98,6 @@
       box-shadow: 0 25px 50px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.5);
       overflow: hidden;
     }
-
     .header {
       padding: 16px 22px;
       background: rgba(255, 255, 255, 0.06);
@@ -56,74 +106,67 @@
       justify-content: space-between;
       align-items: center;
     }
-    .header h2 {
-      font-size: 19px;
+    .header h1 {
+      font-size: 20px;
       font-weight: 700;
       background: linear-gradient(90deg, #fff, #c9b6ff);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .status-text { font-size: 11px; color: #ffaa00; margin-top: 2px; }
-    .status-text.ok { color: #00ff88; }
+    #status { font-size: 12px; color: #00ff88; }
 
-    .nick-btn {
-      background: rgba(255, 255, 255, 0.15);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      color: #fff;
-      padding: 6px 12px;
-      border-radius: 14px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-
-    .messages {
+    #messages {
       flex: 1;
-      padding: 20px;
       overflow-y: auto;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 10px;
     }
     .msg {
       max-width: 78%;
-      padding: 12px 16px;
-      border-radius: 22px;
+      padding: 10px 15px;
+      border-radius: 20px;
       background: rgba(255, 255, 255, 0.12);
       border: 1px solid rgba(255, 255, 255, 0.22);
       align-self: flex-start;
       word-wrap: break-word;
+      animation: pop .15s ease-out;
     }
-    .msg.mine {
+    @keyframes pop { from { transform: scale(.96); opacity: 0; } }
+    .msg.me {
       align-self: flex-end;
       background: linear-gradient(135deg, rgba(0, 210, 255, 0.35), rgba(122, 0, 255, 0.35));
       border-color: rgba(255, 255, 255, 0.4);
     }
-    .msg .author { font-size: 11px; opacity: 0.7; margin-bottom: 4px; }
+    .msg .name { font-size: 11px; font-weight: 600; opacity: 0.75; margin-bottom: 3px; }
     .msg .text { font-size: 15px; line-height: 1.4; }
+    .msg .time { font-size: 10px; opacity: 0.6; margin-top: 4px; text-align: right; }
 
-    .input-area {
-      padding: 14px;
+    #input-bar {
       display: flex;
+      padding: 14px;
       gap: 10px;
       background: rgba(255, 255, 255, 0.05);
       border-top: 1px solid rgba(255, 255, 255, 0.15);
     }
-    input {
+    #input {
       flex: 1;
       padding: 12px 18px;
       border-radius: 20px;
       border: 1px solid rgba(255, 255, 255, 0.25);
       background: rgba(255, 255, 255, 0.1);
       color: #fff;
-      outline: none;
       font-size: 15px;
+      outline: none;
     }
-    button.send {
+    #sendBtn {
       padding: 0 20px;
       border-radius: 20px;
       border: 1px solid rgba(255, 255, 255, 0.4);
       background: linear-gradient(135deg, rgba(255,255,255,0.3), rgba(255,255,255,0.1));
       color: #fff;
+      font-size: 16px;
       font-weight: 600;
       cursor: pointer;
     }
@@ -134,102 +177,103 @@
   <div class="blob blob-2"></div>
   <div class="blob blob-3"></div>
 
-  <div class="glass-chat">
-    <div class="header">
-      <div>
-        <h2>💧 FemGram</h2>
-        <div class="status-text" id="status">Подключение...</div>
-      </div>
-      <button class="nick-btn" id="nickBtn">Ник</button>
+  <div id="login">
+    <div class="login-box">
+      <h2>💧 FemGram</h2>
+      <p style="font-size: 14px; opacity: 0.8;">Как тебя зовут?</p>
+      <input id="nameInput" placeholder="Введи имя..." maxlength="20" />
+      <button onclick="login()">Войти в чат</button>
     </div>
-    <div class="messages" id="messages"></div>
-    <form class="input-area" id="chatForm">
-      <input type="text" id="msgInput" placeholder="Написать в FemGram..." autocomplete="off" />
-      <button type="submit" class="send">↑</button>
-    </form>
   </div>
 
-  <script>
-    const CHANNEL = "femgram_private_room_9481726";
+  <div class="glass-chat">
+    <header class="header">
+      <h1>💧 FemGram</h1>
+      <span id="status">подключение…</span>
+    </header>
+
+    <div id="messages"></div>
+
+    <div id="input-bar">
+      <input id="input" placeholder="Написать в FemGram..." disabled />
+      <button onclick="send()" disabled id="sendBtn">➤</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, serverTimestamp, query, limitToLast }
+      from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // 🔴 ВСТАВЬ СВОЙ КОНФИГ ИЗ FIREBASE СЮДА:
+    const firebaseConfig = {
+      apiKey: "ТВОЙ_API_KEY",
+      authDomain: "ТВОЙ.firebaseapp.com",
+      databaseURL: "https://ТВОЙ-default-rtdb.firebaseio.com",
+      projectId: "ТВОЙ",
+      storageBucket: "ТВОЙ.appspot.com",
+      messagingSenderId: "123456789",
+      appId: "1:123:web:abc"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const chatRef = ref(db, "femgram_room");
+
+    let myName = localStorage.getItem("fg_name") || "";
+    if (myName) document.getElementById("nameInput").value = myName;
+
+    const messagesEl = document.getElementById("messages");
+    const inputEl = document.getElementById("input");
+    const sendBtn = document.getElementById("sendBtn");
     const statusEl = document.getElementById("status");
-    const messagesDiv = document.getElementById("messages");
-    const chatForm = document.getElementById("chatForm");
-    const msgInput = document.getElementById("msgInput");
-    const nickBtn = document.getElementById("nickBtn");
 
-    let username = localStorage.getItem("chat_nick") || "Друг_" + Math.floor(Math.random() * 900 + 100);
-    localStorage.setItem("chat_nick", username);
-    nickBtn.textContent = username;
-
-    nickBtn.onclick = () => {
-      const next = prompt("Твой ник:", username);
-      if (next && next.trim()) {
-        username = next.trim();
-        localStorage.setItem("chat_nick", username);
-        nickBtn.textContent = username;
-      }
+    window.login = () => {
+      const name = document.getElementById("nameInput").value.trim();
+      if (!name) return alert("Введи имя");
+      myName = name;
+      localStorage.setItem("fg_name", myName);
+      document.getElementById("login").style.display = "none";
+      inputEl.disabled = false;
+      sendBtn.disabled = false;
+      inputEl.focus();
+      startListening();
     };
 
-    const shownIds = new Set();
-
-    function renderMessage(id, author, text) {
-      if (shownIds.has(id)) return;
-      shownIds.add(id);
-
-      const div = document.createElement("div");
-      div.className = "msg" + (author === username ? " mine" : "");
-      div.innerHTML = `<div class="author"></div><div class="text"></div>`;
-      div.querySelector(".author").textContent = author;
-      div.querySelector(".text").textContent = text;
-      messagesDiv.appendChild(div);
-      messagesDiv.scrollTop = messagesDiv.scrollHeight;
-    }
-
-    // Получаем сообщения и историю напрямую без сторонних скриптов
-    async function syncMessages() {
-      try {
-        const res = await fetch(`https://ntfy.sh{CHANNEL}/json?poll=1&since=12h`);
-        if (!res.ok) throw new Error();
-        const raw = await res.text();
-        statusEl.textContent = "В сети";
-        statusEl.classList.add("ok");
-
-        raw.trim().split("\n").forEach(line => {
-          if (!line) return;
-          const pkt = JSON.parse(line);
-          if (pkt.event === "message" && pkt.message) {
-            try {
-              const data = JSON.parse(pkt.message);
-              renderMessage(pkt.id, data.author, data.text);
-            } catch (e) {}
-          }
-        });
-      } catch (e) {
-        statusEl.textContent = "Нет связи с сервером";
-        statusEl.classList.remove("ok");
-      }
-    }
-
-    syncMessages();
-    setInterval(syncMessages, 2500);
-
-    chatForm.onsubmit = async (e) => {
-      e.preventDefault();
-      const text = msgInput.value.trim();
+    window.send = async () => {
+      const text = inputEl.value.trim();
       if (!text) return;
-      msgInput.value = "";
-
-      const payload = JSON.stringify({ author: username, text });
-      try {
-        await fetch(`https://ntfy.sh{CHANNEL}`, {
-          method: "POST",
-          body: payload
-        });
-        syncMessages();
-      } catch (e) {
-        alert("Не удалось отправить, проверь интернет");
-      }
+      inputEl.value = "";
+      await push(chatRef, {
+        name: myName,
+        text,
+        ts: serverTimestamp()
+      });
     };
+
+    inputEl.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+
+    function startListening() {
+      statusEl.textContent = "онлайн";
+      const q = query(chatRef, limitToLast(200));
+      onChildAdded(q, snap => {
+        const m = snap.val();
+        const me = m.name === myName;
+        const div = document.createElement("div");
+        div.className = "msg" + (me ? " me" : "");
+        div.innerHTML = `
+          ${me ? "" : `<div class="name">${escapeHtml(m.name)}</div>`}
+          <div class="text">${escapeHtml(m.text)}</div>
+          <div class="time">${m.ts ? new Date(m.ts).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : "…"}</div>
+        `;
+        messagesEl.appendChild(div);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+      });
+    }
+
+    function escapeHtml(s) {
+      return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
   </script>
 </body>
 </html>
