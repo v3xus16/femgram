@@ -303,7 +303,6 @@ let fdb=null,fbConnected=false,onlineUsers={},known={},inboxListener=null,search
 const PROCESSED_KEY=()=>'ng_processed_'+(me?me.user.toLowerCase():'anon');
 let processedIds=new Set();
 
-// Функция для удаления свойства st перед отправкой в Firebase
 const strip = m => { const r = Object.assign({}, m); delete r.st; return r; };
 
 function setNetOk(ok,msg){const n=$('#net');if(!n)return;if(ok)n.className='ok';else{n.className='';n.textContent=msg||'Нет соединения с Firebase'}}
@@ -568,17 +567,50 @@ function openBot(eu){const b=eu?st.bots[eu]:null;
 /* ---------- calls (PeerJS) ---------- */
 let call=null,cT;
 const media=v=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:v?{facingMode:'user'}:false});
+
+// Инициализация сервера звонков (с STUN-серверами Google для обхода NAT)
+function initPeerJS(){
+ if(typeof Peer==='undefined')return console.warn('PeerJS не загружен');
+ if(peer)return;
+ try{
+  peer=new Peer('ng-'+me.user.toLowerCase(), {
+    config: {
+      'iceServers': [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' }
+      ]
+    }
+  });
+  peer.on('open',id=>console.log('PeerJS готов:',id));
+  peer.on('call',onCall);
+  peer.on('error',e=>{
+   console.warn('PeerJS error',e);
+   if(e.type==='unavailable-id')toast('Для звонков аккаунт уже открыт в другой вкладке');
+  });
+ }catch(e){console.error('Init PeerJS error',e)}
+}
+
 function sysCall(u,t){const ch=chatFor(u,known[u.toLowerCase()]);sys(ch,t)}
+
 async function startCall(u,video){
  if(call)return;
- if(typeof Peer==='undefined')return toast('PeerJS не загружен');
- let s;try{s=await media(video)}catch(e){return toast('Нет доступа к микрофону'+(video?'/камере':''))}
  if(!peer){
-  try{ peer = new Peer('ng-'+me.user.toLowerCase()); }catch(e){}
+  initPeerJS();
+  return toast('Подключение к серверу звонков... Попробуйте ещё раз через секунду');
  }
- if(!peer) return toast('Нет связи с сервером для звонков');
- const id='ng-'+u.toLowerCase(),c=peer.call(id,s,{metadata:{video}});call={user:u,c,out:1,video,state:'ring',s};callUI();ring('out');bindCall(c);
- call.to=setTimeout(()=>{if(call&&call.state=='ring'){sysCall(u,'Звонок без ответа');endCall()}},45000)}
+ if(peer.disconnected){
+  peer.reconnect();
+  return toast('Переподключение к серверу звонков...');
+ }
+ 
+ let s;
+ try{s=await media(video)}catch(e){return toast('Нет доступа к микрофону/камере')}
+ 
+ const id='ng-'+u.toLowerCase(),c=peer.call(id,s,{metadata:{video}});
+ call={user:u,c,out:1,video,state:'ring',s};callUI();ring('out');bindCall(c);
+ call.to=setTimeout(()=>{if(call&&call.state=='ring'){sysCall(u,'Звонок без ответа');endCall()}},45000);
+}
+
 function onCall(c){if(call){try{c.close()}catch(e){}return}const u=c.peer.slice(3),i=known[u]||{user:u,name:u};call={user:i.user,c,out:0,video:!!(c.metadata&&c.metadata.video),state:'in'};callUI();ring('in');
  if(cfg.dn&&document.hidden&&window.Notification&&Notification.permission=='granted'){try{new Notification('Звонок',{body:i.name})}catch(e){}}}
 async function acceptCall(){const k=call;let s;try{s=await media(k.video)}catch(e){toast('Нет доступа к микрофону');return endCall()}k.s=s;k.c.answer(s);k.state='live';stopRing();bindCall(k.c);callUI()}
@@ -644,6 +676,9 @@ async function enter(){$('#auth').hidden=true;st=(await DB.get('st:'+me_()))||{}
  // Подключение Firebase
  const fbOk = await initFirebase();
  if(fbOk) setupFirebase();
+ 
+ // Инициализация звонков
+ initPeerJS();
  
  renderList();updTitle();
  addEventListener('beforeunload',()=>{try{peer&&peer.destroy()}catch(e){}})}
