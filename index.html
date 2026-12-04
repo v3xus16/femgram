@@ -11,9 +11,10 @@
   header h1 { font-size: 19px; font-weight: 700; }
   .h-right { display: flex; align-items: center; gap: 8px; }
   #userBtn { font-size: 13px; color: #e0f2fe; background: rgba(56,189,248,0.18); padding: 5px 12px; border-radius: 14px; border: 1px solid rgba(147,197,253,0.3); cursor: pointer; font-weight: 600; }
-  #status { font-size: 12px; color: #fbbf24; background: rgba(255,255,255,0.07); padding: 5px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); }
+  #status { font-size: 12px; color: #4ade80; background: rgba(255,255,255,0.07); padding: 5px 10px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.12); }
   #messages { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
-  .msg { max-width: 75%; padding: 11px 15px; border-radius: 18px; background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.18); word-wrap: break-word; }
+  .msg { max-width: 75%; padding: 11px 15px; border-radius: 18px; background: linear-gradient(135deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04)); backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.18); word-wrap: break-word; animation: pop .15s ease-out; }
+  @keyframes pop { from { transform: scale(.96); opacity: 0; } }
   .msg.me { align-self: flex-end; background: linear-gradient(135deg, rgba(56,189,248,0.28), rgba(99,102,241,0.28)); border-color: rgba(147,197,253,0.35); }
   .msg .name { font-size: 12px; font-weight: 600; color: #93c5fd; margin-bottom: 4px; }
   .msg .time { font-size: 10px; color: rgba(255,255,255,0.55); margin-top: 4px; text-align: right; }
@@ -57,7 +58,7 @@
   <h1>💧 FemGram</h1>
   <div class="h-right">
     <button id="userBtn">👤 Гость ⇄</button>
-    <span id="status">подключение…</span>
+    <span id="status">онлайн</span>
   </div>
 </header>
 <div id="messages"></div>
@@ -66,16 +67,12 @@
   <button class="send-btn" id="sendBtn" disabled>➤</button>
 </div>
 <script>
-  const DB = "https://firebasedatabase.app";
-  let me = "", reg = false, started = false;
-  const shown = new Set();
+  let me = "", reg = false;
   const $ = id => document.getElementById(id);
+  const chan = ("BroadcastChannel" in window) ? new BroadcastChannel("femgram_sync") : null;
 
   function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  }
-  function keyOf(n) {
-    return encodeURIComponent(n.trim().toLowerCase()).replace(/\./g, "%2E");
   }
 
   $("tLog").onclick = () => { reg = false; $("tLog").className = "tab active"; $("tReg").className = "tab"; $("aBtn").textContent = "Войти"; $("err").textContent = ""; };
@@ -88,7 +85,7 @@
     const list = getAccs().filter(a => a.name.toLowerCase() !== name.toLowerCase());
     list.unshift({ name, pass });
     localStorage.setItem("fg_accs", JSON.stringify(list));
-    localStorage.setItem("fg_cur", JSON.stringify({ name, pass }));
+    localStorage.setItem("fg_cur", name);
     renderAccs();
   }
   function renderAccs() {
@@ -108,90 +105,83 @@
         if (e.target === x) {
           localStorage.setItem("fg_accs", JSON.stringify(getAccs().filter(i => i.name !== a.name)));
           renderAccs();
-        } else enter(a.name, a.pass);
+        } else enter(a.name);
       };
       $("sList").appendChild(d);
     });
   }
-  async function auth() {
+
+  function auth() {
     const name = $("nIn").value.trim(), pass = $("pIn").value.trim();
     $("err").textContent = "";
     if (name.length < 2) return $("err").textContent = "Ник от 2 символов";
     if (pass.length < 3) return $("err").textContent = "Пароль от 3 символов";
-    $("aBtn").disabled = true;
-    try {
-      const k = keyOf(name);
-      const r = await fetch(DB + "/users/" + k + ".json");
-      const u = await r.json();
-      if (reg) {
-        if (u) $("err").textContent = "Ник уже занят";
-        else {
-          await fetch(DB + "/users/" + k + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, pass }) });
-          enter(name, pass);
-        }
-      } else {
-        if (!u) $("err").textContent = "Аккаунт не найден";
-        else if (u.pass !== pass) $("err").textContent = "Неверный пароль";
-        else enter(u.name || name, pass);
-      }
-    } catch (e) { $("err").textContent = "Ошибка сети"; }
-    $("aBtn").disabled = false;
+    const list = getAccs();
+    const found = list.find(a => a.name.toLowerCase() === name.toLowerCase());
+    if (reg) {
+      if (found) return $("err").textContent = "Ник уже занят";
+      saveAcc(name, pass);
+      enter(name);
+    } else {
+      if (!found) return $("err").textContent = "Аккаунт не найден — нажми «Регистрация»";
+      if (found.pass !== pass) return $("err").textContent = "Неверный пароль";
+      saveAcc(found.name, pass);
+      enter(found.name);
+    }
   }
 
   $("aBtn").onclick = auth;
   $("pIn").onkeydown = e => { if (e.key === "Enter") auth(); };
 
-  function enter(name, pass) {
+  function getMsgs() {
+    try { return JSON.parse(localStorage.getItem("fg_msgs") || "[]"); } catch (e) { return []; }
+  }
+  function renderAll() {
+    $("messages").innerHTML = "";
+    getMsgs().forEach(m => {
+      const mine = m.name === me;
+      const d = document.createElement("div");
+      d.className = "msg" + (mine ? " me" : "");
+      const t = new Date(m.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      d.innerHTML = (mine ? "" : '<div class="name">' + esc(m.name) + '</div>') + '<div>' + esc(m.text) + '</div><div class="time">' + t + '</div>';
+      $("messages").appendChild(d);
+    });
+    $("messages").scrollTop = $("messages").scrollHeight;
+  }
+
+  function enter(name) {
     me = name;
-    saveAcc(name, pass);
+    localStorage.setItem("fg_cur", name);
     $("userBtn").textContent = "👤 " + me + " ⇄";
     $("login").style.display = "none";
     $("input").disabled = false;
     $("sendBtn").disabled = false;
-    $("messages").innerHTML = "";
-    shown.clear();
-    sync();
-    if (!started) { started = true; setInterval(sync, 1500); }
+    $("input").focus();
+    renderAll();
   }
 
   $("userBtn").onclick = () => { $("nIn").value = ""; $("pIn").value = ""; $("err").textContent = ""; renderAccs(); $("login").style.display = "flex"; };
 
-  function addMsg(id, name, text, ts) {
-    if (shown.has(id)) return;
-    shown.add(id);
-    const mine = name === me;
-    const d = document.createElement("div");
-    d.className = "msg" + (mine ? " me" : "");
-    const t = new Date(ts || Date.now()).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    d.innerHTML = (mine ? "" : '<div class="name">' + esc(name) + '</div>') + '<div>' + esc(text) + '</div><div class="time">' + t + '</div>';
-    $("messages").appendChild(d);
-    $("messages").scrollTop = $("messages").scrollHeight;
-  }
-
-  async function sync() {
-    try {
-      const r = await fetch(DB + '/femgram.json?orderBy="$key"&limitToLast=100');
-      const data = await r.json();
-      $("status").textContent = "онлайн";
-      $("status").style.color = "#4ade80";
-      if (data) Object.entries(data).forEach(([id, m]) => { if (m && m.text) addMsg(id, m.name, m.text, m.ts); });
-    } catch (e) { $("status").textContent = "ошибка сети"; $("status").style.color = "#f87171"; }
-  }
-
-  async function send() {
+  function send() {
     const text = $("input").value.trim();
     if (!text) return;
     $("input").value = "";
-    await fetch(DB + "/femgram.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: me, text, ts: Date.now() }) });
-    sync();
+    const list = getMsgs();
+    list.push({ name: me, text, ts: Date.now() });
+    if (list.length > 200) list.shift();
+    localStorage.setItem("fg_msgs", JSON.stringify(list));
+    renderAll();
+    if (chan) chan.postMessage("upd");
   }
 
   $("sendBtn").onclick = send;
   $("input").onkeydown = e => { if (e.key === "Enter") send(); };
+  if (chan) chan.onmessage = () => renderAll();
+  window.onstorage = () => renderAll();
 
   renderAccs();
-  const cur = JSON.parse(localStorage.getItem("fg_cur") || "null");
-  if (cur && cur.name) enter(cur.name, cur.pass);
+  const cur = localStorage.getItem("fg_cur");
+  if (cur) enter(cur);
 </script>
 </body>
 </html>
