@@ -239,6 +239,7 @@ select.f{width:auto}
  </div>
 </div>
 <audio id="ra" hidden></audio>
+
 <script>
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -299,38 +300,287 @@ function modal(t, h) { const o = E('div', 'ov'), m = E('div', 'md gl', '<div cla
 function popMenu(items, x, y) { $$('.pm').forEach(e => e.remove()); const m = E('div', 'pm gl'); items.forEach(([i, t, f, red]) => { const b = E('button', 'pi' + (red ? ' red' : ''), ic(i, 18) + '<span>' + esc(t) + '</span>'); b.onclick = () => { m.remove(); f(); }; m.append(b); }); document.body.append(m); const r = m.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px'; m.style.top = Math.max(8, Math.min(y, innerHeight - r.height - 8)) + 'px'; setTimeout(() => addEventListener('click', () => m.remove(), { once: true }), 0); }
 let AC; const ac = () => (AC = AC || new (window.AudioContext || window.webkitAudioContext)());
 function pingNtf() { if (cfg.ntf == 'none') return; try { const a = ac(); if (a.state == 'suspended') a.resume(); const t = a.currentTime, o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 880; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(.001, cfg.ntfV * .4), t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .16); o.start(t); o.stop(t + .18); } catch {} }
+</script>
 
-const known = {}, bus = ('BroadcastChannel' in window) ? new BroadcastChannel('ng_bus') : null;
-const jGet = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
-const jSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
-function regDir() { if (!me) return; const d = jGet('ng_dir', {}); d[me.user.toLowerCase()] = { user: me.user, name: me.name, avatar: me.avatar || null }; jSet('ng_dir', d); Object.assign(known, d); }
-function pushBox(to, pkt) { const k = 'ng_box_' + to.toLowerCase(), q = jGet(k, []); q.push(pkt); jSet(k, q); if (bus) bus.postMessage(to.toLowerCase()); }
-function drainBox() { if (!me || !st) return; const k = 'ng_box_' + me.user.toLowerCase(), q = jGet(k, []); if (!q.length) return; jSet(k, []); q.forEach(pkt => { const d = pkt.d, u = pkt.from, dir = jGet('ng_dir', {}); if (dir[u]) known[u] = dir[u]; if (d && d.t == 'msg') { const ch = chatFor(u, known[u]); if (!ch.msgs.some(x => x.id == d.m.id)) incoming(ch, d.m); } }); save(); }
-function tx(u, m) { pushBox(u, { from: me.user.toLowerCase(), d: { t: 'msg', m } }); m.st = 'ack'; save(); }
-function chatFor(u, info) { const id = 'u:' + u.toLowerCase(); let c = st.chats[id]; if (!c) c = st.chats[id] = { id, type: 'dm', user: (info && info.user) || u, title: (info && info.name) || u, avatar: (info && info.avatar) || null, msgs: [], unread: 0, ts: Date.now() }; else if (info) { c.title = info.name || c.title; if (info.avatar) c.avatar = info.avatar; } return c; }
-function pushMsg(ch, m) { ch.msgs.push(m); if (ch.msgs.length > 500) ch.msgs.splice(0, ch.msgs.length - 500); ch.ts = m.ts; save(); if (cur && cur.id == ch.id) addMsg(m); renderList(); }
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+<script>
+/* === Firebase Realtime DB — транспорт сообщений + поиск + presence === */
+let fdb = null;
+try {
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp({
+      databaseURL: 'https://femgram-ba08d-default-rtdb.europe-west1.firebasedatabase.app'
+    });
+    fdb = firebase.database();
+  } else {
+    console.error('Firebase SDK не загрузился');
+  }
+} catch (e) { console.error('Firebase init error', e); }
+
+const known = {};          // кэш карточек пользователей
+let onlineUsers = {};      // {userLower: {...}} — кто сейчас в сети
+let inboxListener = null;
+let searchState = { q: '', state: 'idle', info: null };
+let searchTimer = null;
+
+function setNetState(ok, msg) {
+  const n = $('#net'); if (!n) return;
+  if (ok) { n.className = 'ok'; }
+  else { n.className = ''; n.textContent = msg || 'Переподключение…'; }
+}
+
+function setupFirebase() {
+  if (!fdb || !me) return;
+  const u = me.user.toLowerCase();
+
+  // 1. Регистрируем карточку пользователя в общем каталоге
+  fdb.ref('dir/' + u).update({
+    user: me.user, name: me.name, avatar: me.avatar || null
+  }).catch(e => console.warn('dir write', e));
+
+  // 2. Presence + индикатор сети
+  const presRef = fdb.ref('online/' + u);
+  presRef.onDisconnect().remove();
+  fdb.ref('.info/connected').on('value', snap => {
+    const ok = snap.val() === true;
+    setNetState(ok);
+    if (ok) presRef.set({ user: me.user, name: me.name, ts: Date.now() });
+  });
+
+  // 3. Глобальный список «в сети»
+  fdb.ref('online').on('value', snap => {
+    onlineUsers = snap.val() || {};
+    renderList();
+    if (cur) updHead();
+  });
+
+  // 4. Входящие
+  listenInbox();
+}
+
+function listenInbox() {
+  if (!fdb || !me) return;
+  const u = me.user.toLowerCase();
+  if (inboxListener) inboxListener.off();
+  inboxListener = fdb.ref('inbox/' + u);
+  inboxListener.on('child_added', snap => {
+    const pkt = snap.val();
+    if (!pkt) { snap.ref.remove().catch(() => {}); return; }
+    try {
+      const from = String(pkt.from || '').toLowerCase();
+      if (!from || from === u) { snap.ref.remove().catch(() => {}); return; }
+      if (pkt.info) {
+        known[from] = pkt.info;
+        const existing = st.chats['u:' + from];
+        if (existing) {
+          if (pkt.info.name) existing.title = pkt.info.name;
+          if (pkt.info.avatar) existing.avatar = pkt.info.avatar;
+        }
+      }
+      const d = pkt.d;
+      if (d && d.t === 'msg' && d.m && d.m.id) {
+        const ch = chatFor(from, pkt.info || known[from]);
+        if (!ch.msgs.some(x => x.id === d.m.id)) incoming(ch, d.m);
+      }
+    } catch (e) { console.warn('inbox proc', e); }
+    snap.ref.remove().catch(() => {});
+  });
+}
+
+function pushBox(to, pkt) {
+  if (!fdb) return;
+  try {
+    fdb.ref('inbox/' + to.toLowerCase()).push(pkt)
+      .catch(e => console.warn('push failed', e));
+  } catch (e) { console.warn(e); }
+}
+
+function findUserFB(u) {
+  return new Promise((res, rej) => {
+    if (!fdb) return rej('no-fb');
+    fdb.ref('dir/' + u.toLowerCase()).once('value')
+      .then(s => {
+        const v = s.val();
+        if (v) { known[u.toLowerCase()] = v; res(v); }
+        else rej('not-found');
+      })
+      .catch(rej);
+  });
+}
+
+function regDir() { if (me) setupFirebase(); }
+
+function tx(u, m) {
+  const pkt = {
+    from: me.user.toLowerCase(),
+    info: { user: me.user, name: me.name, avatar: me.avatar || null },
+    d: { t: 'msg', m }
+  };
+  pushBox(u, pkt);
+  m.st = 'ack'; save();
+}
+
+function chatFor(u, info) {
+  const id = 'u:' + u.toLowerCase();
+  let c = st.chats[id];
+  if (!c) c = st.chats[id] = {
+    id, type: 'dm',
+    user: (info && info.user) || u,
+    title: (info && info.name) || u,
+    avatar: (info && info.avatar) || null,
+    msgs: [], unread: 0, ts: Date.now()
+  };
+  else if (info) {
+    if (info.name) c.title = info.name;
+    if (info.avatar) c.avatar = info.avatar;
+  }
+  return c;
+}
+
+function pushMsg(ch, m) {
+  ch.msgs.push(m);
+  if (ch.msgs.length > 500) ch.msgs.splice(0, ch.msgs.length - 500);
+  ch.ts = m.ts; save();
+  if (cur && cur.id == ch.id) addMsg(m);
+  renderList();
+}
+
 const sys = (ch, t) => pushMsg(ch, { id: uid(), kind: 'sys', text: t, ts: Date.now(), from: '' });
-function incoming(ch, m) { pushMsg(ch, m); if (cur && cur.id == ch.id && !document.hidden) return; ch.unread++; pingNtf(); renderList(); updTitle(); }
-function prev(m, c, np) { let t = { img: '📷 Фото', gif: 'GIF', voice: '🎤 Голосовое', video: '🎬 Видео', file: '📎 ' + (m.fname || 'Файл'), sticker: 'Стикер ' + (m.text || '') }[m.kind] || m.text; if (!np && m.from == me.user) t = 'Вы: ' + t; return t; }
-function updTitle() { const n = Object.values(st.chats).reduce((a, c) => a + c.unread, 0); document.title = (n ? '(' + n + ') ' : '') + 'NEOGRAMM'; }
+
+function incoming(ch, m) {
+  pushMsg(ch, m);
+  if (cur && cur.id == ch.id && !document.hidden) return;
+  ch.unread++; pingNtf(); renderList(); updTitle();
+}
+
+function prev(m, c, np) {
+  let t = { img: '📷 Фото', gif: 'GIF', voice: '🎤 Голосовое', video: '🎬 Видео', file: '📎 ' + (m.fname || 'Файл'), sticker: 'Стикер ' + (m.text || '') }[m.kind] || m.text;
+  if (!np && m.from == me.user) t = 'Вы: ' + t;
+  return t;
+}
+
+function updTitle() {
+  const n = Object.values(st.chats).reduce((a, c) => a + c.unread, 0);
+  document.title = (n ? '(' + n + ') ' : '') + 'NEOGRAMM';
+}
+
 const tIcon = c => c.type == 'group' ? ic('users', 15) : c.type == 'channel' ? ic('mega', 15) : c.type == 'bot' ? ic('bot', 15) : '';
+
 function renderList() {
   const L = $('#list'); if (!L || !st) return;
-  const q = ($('#q').value || '').trim().replace(/^@/, '').toLowerCase(), dir = jGet('ng_dir', {});
-  const a = Object.values(st.chats).filter(c => !q || (c.title + ' ' + (c.user || '')).toLowerCase().includes(q)).sort((x, y) => y.ts - x.ts);
+  const q = ($('#q').value || '').trim().replace(/^@/, '').toLowerCase();
+  const a = Object.values(st.chats)
+    .filter(c => !q || (c.title + ' ' + (c.user || '')).toLowerCase().includes(q))
+    .sort((x, y) => y.ts - x.ts);
   L.innerHTML = '';
-  a.forEach(c => { const l = c.msgs[c.msgs.length - 1], on = c.type == 'dm' && !!dir[c.user.toLowerCase()]; const e = E('div', 'ci' + (cur && cur.id == c.id ? ' on' : ''), `<div class="avw">${av(c)}${on ? '<b class="dot"></b>' : ''}</div><div class="cm"><div class="r1"><span class="nm">${tIcon(c)}<span>${esc(c.title)}</span></span><span class="tm">${l ? fmtL(l.ts) : ''}</span></div><div class="r2"><span class="pv">${l ? esc(prev(l, c)) : 'Нет сообщений'}</span>${c.unread ? `<span class="bd">${c.unread}</span>` : ''}</div></div>`); setAv(e, c); e.onclick = () => openChat(c.id); L.append(e); });
-  if (q && /^\w{3,10}$/.test(q)) {
+  a.forEach(c => {
+    const l = c.msgs[c.msgs.length - 1];
+    const on = c.type == 'dm' && !!onlineUsers[c.user.toLowerCase()];
+    const e = E('div', 'ci' + (cur && cur.id == c.id ? ' on' : ''),
+      `<div class="avw">${av(c)}${on ? '<b class="dot"></b>' : ''}</div>
+       <div class="cm">
+         <div class="r1">
+           <span class="nm">${tIcon(c)}<span>${esc(c.title)}</span></span>
+           <span class="tm">${l ? fmtL(l.ts) : ''}</span>
+         </div>
+         <div class="r2">
+           <span class="pv">${l ? esc(prev(l, c)) : 'Нет сообщений'}</span>
+           ${c.unread ? `<span class="bd">${c.unread}</span>` : ''}
+         </div>
+       </div>`);
+    setAv(e, c);
+    e.onclick = () => openChat(c.id);
+    L.append(e);
+  });
+
+  // Поиск пользователей через Firebase
+  if (q && /^\w{3,10}$/.test(q) && q !== me.user.toLowerCase()) {
     L.append(E('div', 'gs', 'Поиск пользователей'));
-    const f = dir[q];
-    if (f && q != me.user.toLowerCase()) { const e = E('div', 'ci', `<div class="avw">${av(f)}</div><div class="cm"><div class="r1"><span class="nm">${esc(f.name)}</span></div><div class="r2"><span class="pv">@${esc(f.user)} · в сети</span></div></div>`); setAv(e, f); e.onclick = () => { $('#q').value = ''; openChat(chatFor(f.user, f).id); }; L.append(e); }
-    else { const e = E('div', 'ci', `<div class="cm"><div class="nm">Написать @${esc(q)}</div><div class="pv">Нажмите, чтобы открыть диалог</div></div>`); e.onclick = () => { $('#q').value = ''; openChat(chatFor(q, { user: q, name: q }).id); }; L.append(e); }
+    if (searchState.q !== q) {
+      searchState = { q, state: 'searching', info: null };
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => {
+        const qq = q;
+        findUserFB(qq).then(info => {
+          if (searchState.q === qq) {
+            searchState = { q: qq, state: 'found', info };
+            renderList();
+          }
+        }).catch(() => {
+          if (searchState.q === qq) {
+            searchState = { q: qq, state: 'not-found', info: null };
+            renderList();
+          }
+        });
+      }, 400);
+    }
+    if (searchState.state === 'searching') {
+      L.append(E('div', 'nil', 'Ищем @' + esc(q) + '…'));
+    } else if (searchState.state === 'found' && searchState.info) {
+      const f = searchState.info;
+      const isOn = !!onlineUsers[f.user.toLowerCase()];
+      const e = E('div', 'ci',
+        `<div class="avw">${av(f)}</div>
+         <div class="cm">
+           <div class="r1"><span class="nm">${esc(f.name)}</span></div>
+           <div class="r2"><span class="pv">@${esc(f.user)}${isOn ? ' · в сети' : ''}</span></div>
+         </div>`);
+      setAv(e, f);
+      e.onclick = () => {
+        $('#q').value = '';
+        searchState = { q: '', state: 'idle', info: null };
+        openChat(chatFor(f.user, f).id);
+      };
+      L.append(e);
+    } else if (searchState.state === 'not-found') {
+      const e = E('div', 'ci',
+        `<div class="cm">
+           <div class="nm">Не найден</div>
+           <div class="pv">Нажмите, чтобы открыть @${esc(q)} — сообщения отправятся, когда пользователь зарегистрируется</div>
+         </div>`);
+      e.onclick = () => {
+        $('#q').value = '';
+        searchState = { q: '', state: 'idle', info: null };
+        openChat(chatFor(q, { user: q, name: q }).id);
+      };
+      L.append(e);
+    }
   }
+
   if (!a.length && !q) L.append(E('div', 'nil', 'Здесь пока пусто.<br>Найдите друга по @юзернейму<br>или создайте чат кнопкой ✎'));
 }
-function openChat(id) { const c = st.chats[id]; if (!c) return; cur = c; c.unread = 0; rep = null; $('#rb').hidden = true; $('#empty').hidden = true; const ch = $('#chat'); ch.hidden = false; $('#app').classList.add('co'); $('#panel').hidden = true; updHead(); renderMsgs(); renderList(); updTitle(); if (innerWidth > 760) $('#tx').focus(); }
-function closeChat() { cur = null; $('#app').classList.remove('co'); $('#chat').hidden = true; $('#empty').hidden = false; renderList(); }
-function updHead() { const c = cur; if (!c) return; $('#hav').innerHTML = av(c, 42); setAv($('#hav'), c); $('#ht').textContent = c.title; const dir = jGet('ng_dir', {}), on = c.type == 'dm' && !!dir[c.user.toLowerCase()]; const e = $('#hs'); e.textContent = on ? 'в сети' : '@' + c.user; e.classList.toggle('on', on); $('#hc').hidden = $('#hv').hidden = true; $('#hm').innerHTML = ic('user'); }
+
+function openChat(id) {
+  const c = st.chats[id]; if (!c) return;
+  cur = c; c.unread = 0; rep = null;
+  $('#rb').hidden = true; $('#empty').hidden = true;
+  const ch = $('#chat'); ch.hidden = false;
+  $('#app').classList.add('co'); $('#panel').hidden = true;
+  updHead(); renderMsgs(); renderList(); updTitle();
+  if (innerWidth > 760) $('#tx').focus();
+}
+
+function closeChat() {
+  cur = null;
+  $('#app').classList.remove('co');
+  $('#chat').hidden = true;
+  $('#empty').hidden = false;
+  renderList();
+}
+
+function updHead() {
+  const c = cur; if (!c) return;
+  $('#hav').innerHTML = av(c, 42); setAv($('#hav'), c);
+  $('#ht').textContent = c.title;
+  const on = c.type == 'dm' && !!onlineUsers[c.user.toLowerCase()];
+  const e = $('#hs');
+  e.textContent = on ? 'в сети' : '@' + c.user;
+  e.classList.toggle('on', on);
+  $('#hc').hidden = $('#hv').hidden = true;
+  $('#hm').innerHTML = ic('user');
+}
+
 const wave = id => Array.from({ length: 24 }, (_, i) => `<i style="height:${8 + (i * 7) % 16}px"></i>`).join('');
 let lastDay = '', ca = null;
 function renderMsgs() { const M = $('#msgs'); M.innerHTML = ''; lastDay = ''; cur.msgs.slice(-200).forEach(m => addMsg(m, 1)); stick = true; M.scrollTop = M.scrollHeight; }
@@ -349,8 +599,15 @@ function msgEl(m) {
   const p = w.querySelector('.pp'); if (p) { const au = new Audio(m.data); p.onclick = () => { if (ca && ca !== au) ca.pause(); ca = au; au.paused ? au.play() : au.pause(); }; au.onplay = () => p.innerHTML = ic('pause', 18); au.onpause = au.onended = () => p.innerHTML = ic('play', 18); }
   return w;
 }
+
 $('#rbx').onclick = () => { rep = null; $('#rb').hidden = true; };
-function sendMsg(p) { const ch = cur; if (!ch) return; const m = Object.assign({ id: uid(), from: me.user, name: me.name, ts: Date.now(), kind: 'text', text: '' }, p); pushMsg(ch, m); if (ch.type == 'dm') tx(ch.user.toLowerCase(), m); else if (ch.type == 'bot') setTimeout(() => incoming(ch, { id: uid(), from: ch.user, name: ch.title, kind: 'text', text: 'Бот: ' + m.text, ts: Date.now() }), 300); }
+function sendMsg(p) {
+  const ch = cur; if (!ch) return;
+  const m = Object.assign({ id: uid(), from: me.user, name: me.name, ts: Date.now(), kind: 'text', text: '' }, p);
+  pushMsg(ch, m);
+  if (ch.type == 'dm') tx(ch.user.toLowerCase(), m);
+  else if (ch.type == 'bot') setTimeout(() => incoming(ch, { id: uid(), from: ch.user, name: ch.title, kind: 'text', text: 'Бот: ' + m.text, ts: Date.now() }), 300);
+}
 const updSend = () => $('#sendb').innerHTML = ic($('#tx').value.trim() ? 'send' : 'mic');
 const grow = () => { const t = $('#tx'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 140) + 'px'; };
 function doSend() { const t = $('#tx').value.trim(); if (t) { sendMsg({ kind: 'text', text: t }); $('#tx').value = ''; grow(); updSend(); } else recStart(); }
@@ -379,10 +636,26 @@ $$('.tabs button').forEach(b => b.onclick = () => { A.m = b.dataset.t; $('#auth'
 pickImg($('#aav'), d => A.av = d);
 $('#aUser').oninput = e => e.target.value = e.target.value.replace(/^@/, '').replace(/[^A-Za-z0-9_]/g, '');
 $('#aGo').onclick = async () => { const reg = A.m == 'reg', u = $('#aUser').value.trim(), p = $('#aPass').value, n = $('#aName').value.trim(); if (!/^[A-Za-z0-9_]{3,10}$/.test(u)) return $('#aErr').textContent = 'Юзернейм: 3–10 символов (латиница, _)'; if (p.length < 4) return $('#aErr').textContent = 'Пароль минимум 4 символа'; const k = u.toLowerCase(); if (reg) { if (!n) return $('#aErr').textContent = 'Введите ник'; if (accs[k]) return $('#aErr').textContent = 'Юзернейм занят'; const salt = uid(); me = { user: u, name: n, avatar: A.av || null, salt, hash: await H(salt + p) }; accs[k] = me; await DB.set('acc', accs); } else { const a = accs[k]; if (!a || a.hash != await H(a.salt + p)) return $('#aErr').textContent = 'Неверный логин или пароль'; me = a; } localStorage.setItem('ng_sess', k); await enter(); };
-async function enter() { $('#auth').hidden = true; st = (await DB.get('st:' + me.user.toLowerCase())) || { chats: {} }; st.chats = st.chats || {}; $('#app').hidden = false; $('#net').className = 'ok'; regDir(); drainBox(); renderList(); updTitle(); }
-if (bus) bus.onmessage = e => { if (me && e.data == me.user.toLowerCase()) drainBox(); };
-setInterval(drainBox, 1000);
-(async () => { icons(); updSend(); const c = await DB.get('cfg'); if (c) Object.assign(cfg, c); applyCfg(); accs = (await DB.get('acc')) || {}; $('#auth').hidden = false; const s = localStorage.getItem('ng_sess'); if (s && accs[s]) { me = accs[s]; await enter(); } })();
+async function enter() {
+  $('#auth').hidden = true;
+  st = (await DB.get('st:' + me.user.toLowerCase())) || { chats: {} };
+  st.chats = st.chats || {};
+  $('#app').hidden = false;
+  $('#net').className = 'ok';
+  regDir();
+  renderList();
+  updTitle();
+}
+
+(async () => {
+  icons(); updSend();
+  const c = await DB.get('cfg'); if (c) Object.assign(cfg, c);
+  applyCfg();
+  accs = (await DB.get('acc')) || {};
+  $('#auth').hidden = false;
+  const s = localStorage.getItem('ng_sess');
+  if (s && accs[s]) { me = accs[s]; await enter(); }
+})();
 </script>
 </body>
 </html>
